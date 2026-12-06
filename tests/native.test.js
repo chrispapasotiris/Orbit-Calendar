@@ -38,7 +38,7 @@ test('electron-builder disables inferred publishing and sets Linux maintainer', 
 test('native workflow gates builds on tests and audit', async () => {
   const yml = await read('.github/workflows/native.yml');
   assert.match(yml, /needs:\s*verify/);
-  assert.match(yml, /tests\/native\.test\.js/);
+  assert.match(yml, /run: npm test/);
   assert.match(yml, /node scripts\/audit\.mjs/);
 });
 
@@ -48,7 +48,7 @@ test('Android workflow avoids obsolete SDK tools package and installs Capacitor 
   // ζητούσαν το obsolete 'tools' package που η Google δεν σερβίρει πια. Το v4 δεν
   // το ζητά και το αγνοεί με προειδοποίηση, οπότε επιτρέπεται — αλλά το 'tools'
   // παραμένει απαγορευμένο και τα hardcoded runner paths επίσης.
-  assert.match(yml, /android-actions\/setup-android@v4/);
+  assert.match(yml, /android-actions\/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd/);
   assert.doesNotMatch(yml, /sdkmanager[^\n]*\stools(?:\s|$)/);
   assert.doesNotMatch(yml, /packages:[^\n]*\stools(?:\s|'|$)/);
   assert.match(yml, /accept-android-sdk-licenses: true/);
@@ -230,7 +230,7 @@ test('Android builds use the Maven Central mirror and cache to avoid HTTP 429', 
   for (const f of ['native.yml', 'dev.yml']) {
     const y = await read('.github/workflows/' + f);
     assert.match(y, /--init-script \.\.\/ci-mirror\.init\.gradle/);
-    assert.match(y, /actions\/cache@v4/);
+    assert.match(y, /actions\/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9/);
     assert.match(y, /~\/\.gradle\/caches\/modules-2/);
     assert.match(y, /restore-keys: gradle-/);
   }
@@ -256,7 +256,7 @@ test('the release job checks out the repo before running make-checksums', async 
   for (const f of ['native.yml', 'dev.yml']) {
     const y = await read('.github/workflows/' + f);
     const release = y.slice(y.indexOf('\n  release:'));
-    assert.match(release, /uses: actions\/checkout@v7/, f + ': release job needs checkout');
+    assert.match(release, /uses: actions\/checkout@[0-9a-f]{40}/, f + ': release job needs checkout');
     assert.match(release, /make-checksums\.mjs artifacts/);
     // checkout must come BEFORE the script RUNS (ignore mentions in comments)
     const runAt = release.indexOf('run: node scripts/make-checksums.mjs');
@@ -359,13 +359,17 @@ test('Android update checks bypass the WebView via native HTTP', async () => {
   assert.match(disc, /httpText\(/);
   const hash = app.split('async function fetchAssetHash(')[1].split('\n}')[0];
   assert.match(hash, /httpText\(url\)/);
+  assert.match(hash, /releaseAssetDigest\(release, tag, asset\)/);
 
   const java = await read('native/android/plugin/OrbitUpdaterPlugin.java');
   assert.match(java, /public void fetchText\(final PluginCall call\)/);
   assert.match(java, /isAllowedTextUrl/);
   assert.match(java, /setInstanceFollowRedirects\(false\)/);
-  assert.match(java, /api\.github\.com\/repos\//);
-  assert.match(java, /\.github\.io\//);
+  assert.match(java, /api\.github\.com/);
+  assert.match(java, /path\.startsWith\("\/repos\/" \+ owner \+ "\/"\)/);
+  assert.match(java, /new java\.net\.URI\(url\)/);
+  assert.match(java, /u\.getUserInfo\(\) != null/);
+  assert.match(java, /\.github\.io/);
   assert.match(java, /8 \* 1024 \* 1024/);
   assert.match(java, /call\.reject\("Μη επιτρεπτή διεύθυνση/);
 });

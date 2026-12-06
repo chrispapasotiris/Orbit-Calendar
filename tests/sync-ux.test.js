@@ -84,7 +84,7 @@ test('generated codes never use the ambiguous I, O, 0, 1', async () => {
 
 test('REGRESSION: chunks are small enough for a phone camera to read reliably', async () => {
   // 900-char chunks produced ~100 QR modules rendered at 2px, which misread.
-  assert.ok(CHUNK_SIZE <= 500, `CHUNK_SIZE is ${CHUNK_SIZE}`);
+  assert.ok(CHUNK_SIZE <= 400, `CHUNK_SIZE is ${CHUNK_SIZE}`);
   const src = await readFile(join(rel, 'qrcode.min.js'), 'utf8');
   const ctx = {}; vm.createContext(ctx); vm.runInContext(src, ctx);
   const pkg = await createSyncPackage(ev(1));
@@ -97,11 +97,38 @@ test('REGRESSION: chunks are small enough for a phone camera to read reliably', 
   }
 });
 
-test('the QR uses error correction M and renders larger modules', async () => {
+test('QR: link uses H, chunks use M, larger modules and quiet zone', async () => {
   const app = await readFile(join(rel, 'app.js'), 'utf8');
-  assert.match(app, /window\.qrcode\(0, 'M'\)/);
+  assert.match(app, /window\.qrcode\(0, ecc\)/);
+  assert.match(app, /drawQR\(\$\('#syncLiveQR'\), link, \{ ecc: 'H', target: 560 \}\)/);
+  assert.match(app, /drawQR\(\$\('#syncQR'\), pkg\.chunks\[idx\], \{ ecc: 'M', target: 560 \}\)/);
   assert.match(app, /Math\.max\(4, Math\.floor\(target \/ \(n \+ 8\)\)\)/);
+  assert.match(app, /const quiet = cell \* 4;/);
   assert.match(app, /imageRendering = 'pixelated'/);
+});
+
+test('QR focus overlay is high-contrast, resizable, invertible and above toasts', async () => {
+  const app = await readFile(join(rel, 'app.js'), 'utf8');
+  const css = await readFile(join(rel, 'styles.css'), 'utf8');
+  assert.match(app, /function openQrFocus/);
+  assert.match(app, /id="qrFocusSize"/);
+  assert.match(app, /id="qrFocusInvert"/);
+  assert.match(app, /Αντίστροφα χρώματα/);
+  assert.match(app, /Δεν αλλάζει τη φωτεινότητα του OS/);
+  assert.match(css, /\.qr-focus\{position:fixed;inset:0;z-index:300/);
+  assert.match(app, /inversionAttempts: 'attemptBoth'/);
+  assert.match(app, /syncLiveFocus/);
+  assert.match(app, /syncFocus/);
+});
+
+test('camera tuning is capability-gated and torch never blocks scanning', async () => {
+  const app = await readFile(join(rel, 'app.js'), 'utf8');
+  assert.match(app, /async function tuneQrCamera/);
+  assert.ok(app.includes("caps.focusMode?.includes?.('continuous')"));
+  assert.ok(app.includes("caps.exposureMode?.includes?.('continuous')"));
+  assert.match(app, /function bindQrTorch/);
+  assert.match(app, /button\.hidden = !caps\.torch/);
+  assert.match(app, /Ο φακός δεν υποστηρίζεται εδώ/);
 });
 
 test('REGRESSION: stopping the camera releases the device, not just the tracks', async () => {

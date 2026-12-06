@@ -43,7 +43,8 @@ test('no external runtime URLs except SVG namespace', async () => {
     || /^https:\/\/api\.github\.com\/repos\/\$\{repo\}`/.test(u)                        // rename recovery: read current full_name
     || /^https:\/\/\$\{owner\}\.github\.io\/\$\{name\}\/[`,:]*/.test(u)                          // rename recovery: rebuilt Pages base
     || u.replace(/;$/, '') === 'https://objects.githubusercontent.com'                          // GitHub release asset CDN (redirect)
-    || u.replace(/;$/, '') === 'https://release-assets.githubusercontent.com';
+    || u.replace(/;$/, '') === 'https://release-assets.githubusercontent.com'
+    || /^https:\/\/api\.github\.com\/repos\/\$\{repo\}\/releases\/tags\/\$\{tag\}[`,;]*/.test(u); // SHA-256 digest metadata
   assert.deepEqual(urls.filter(u=>!allowed(u)), []);
 });
 test('release integrity hashes match', async () => {

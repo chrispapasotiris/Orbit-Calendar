@@ -135,8 +135,11 @@ test('CI signs every APK with the same key so updates can install over the old a
 test('installers are hash-verified before the system installer sees them', async () => {
   const app = await read(dir + 'app.js');
   assert.match(app, /async function fetchAssetHash/);
-  // Missing checksums must abort, never silently install.
-  assert.match(app, /Η εγκατάσταση ακυρώθηκε για ασφάλεια/);
+  // Η επαλήθευση γίνεται από το GitHub API digest, όχι από redirect-ευπαθές checksum txt.
+  assert.match(app, /api\.github\.com\/repos\/\$\{repo\}\/releases\/tags\/\$\{tag\}/);
+  assert.match(app, /releaseAssetDigest\(release, tag, asset\)/);
+  assert.match(await read(dir + 'release-assets.js'), /δεν γίνεται bypass/);
+  assert.match(app, /fetchDevAssetHash\(/);
   const plugin = await read('native/android/plugin/OrbitUpdaterPlugin.java');
   assert.match(plugin, /sha256Of\(dest\)/);
   assert.match(plugin, /Λείπει το checksum/);

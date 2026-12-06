@@ -10,7 +10,8 @@ const dir = `releases/${manifest.latest}/`;
 test('ten built-in sounds exist, are shipped and are hashed', async () => {
   assert.equal(SOUND_IDS.length, 10);
   const files = await readdir(new URL('../' + dir + 'sounds/', import.meta.url));
-  assert.deepEqual(files.filter(f => f.endsWith('.wav')).sort(), SOUND_IDS.map(s => s + '.wav').sort());
+  // 10 alert tones + 1 UI sound (paper roll). Το paper ΔΕΝ είναι notification tone.
+  assert.deepEqual(files.filter(f => f.endsWith('.wav')).sort(), [...SOUND_IDS.map(s => s + '.wav'), 'paper.wav'].sort());
   const rel = manifest.releases.find(r => r.version === manifest.latest);
   for (const id of SOUND_IDS) {
     const key = `sounds/${id}.wav`;
@@ -18,6 +19,8 @@ test('ten built-in sounds exist, are shipped and are hashed', async () => {
     assert.match(rel.integrity[key], /^sha256-/);
     assert.ok(SOUND_LABELS[id]);
   }
+  assert.ok(rel.files.includes('sounds/paper.wav'));
+  assert.match(rel.integrity['sounds/paper.wav'], /^sha256-/);
 });
 
 test('sounds are small enough to be alerts, not ringtones', async () => {

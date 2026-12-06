@@ -412,7 +412,8 @@ public class OrbitUpdaterPlugin extends Plugin {
                     connection.setConnectTimeout(15000);
                     connection.setReadTimeout(20000);
                     connection.setRequestProperty("User-Agent", "OrbitCalendar");
-                    connection.setRequestProperty("Accept", "application/json, text/plain, */*");
+                    connection.setRequestProperty("Accept", "application/vnd.github+json, application/json, text/plain, */*");
+                    connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
                     code = connection.getResponseCode();
                     if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP
                         || code == 307 || code == 308) {
@@ -456,13 +457,31 @@ public class OrbitUpdaterPlugin extends Plugin {
         }).start();
     }
 
-    /** Μόνο Pages, GitHub release assets και το API — τίποτα άλλο. */
+    /** Μόνο ο ίδιος owner/repo (ή το ρητά ρυθμισμένο dev repo), ποτέ arbitrary host.
+     *  Ελέγχουμε parsed URI, όχι απλό startsWith: userinfo, port, path tricks και
+     *  ξένα hosts απορρίπτονται. Τα release metadata έρχονται από το API χωρίς
+     *  redirect· τα binaries μόνο από τα pinned release-download URLs. */
     private boolean isAllowedTextUrl(String url) {
         if (url == null) return false;
-        if (url.startsWith("https://api.github.com/repos/")) return true;
-        if (url.startsWith("https://raw.githubusercontent.com/")) return true;
-        if (url.startsWith("https://github.com/") && url.contains("/releases/download/")) return true;
-        return url.startsWith("https://") && url.contains(".github.io/");
+        try {
+            java.net.URI u = new java.net.URI(url);
+            if (!"https".equals(u.getScheme()) || u.getUserInfo() != null || u.getPort() != -1 || u.getFragment() != null) return false;
+            String host = String.valueOf(u.getHost()).toLowerCase(java.util.Locale.ROOT);
+            String path = String.valueOf(u.getPath());
+            String repo = expectedRepo();
+            if (repo == null || !repo.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) return false;
+            String owner = repo.split("/")[0];
+            String ownerLower = owner.toLowerCase(java.util.Locale.ROOT);
+            String devRepo = configValue("devRepo");
+            if (host.equals("api.github.com")) {
+                return path.startsWith("/repos/" + owner + "/")
+                    || (!devRepo.isEmpty() && path.startsWith("/repos/" + devRepo + "/"));
+            }
+            if (host.equals("raw.githubusercontent.com")) return path.startsWith("/" + owner + "/");
+            if (host.equals("github.com")) return path.matches("/" + java.util.regex.Pattern.quote(owner) + "/[A-Za-z0-9_.-]+/releases/download/(native|dev)-[A-Za-z0-9._-]+/[A-Za-z0-9._-]+");
+            if (host.equals(ownerLower + ".github.io")) return path.matches("/[A-Za-z0-9_.-]+/[A-Za-z0-9._/-]+");
+            return false;
+        } catch (Exception e) { return false; }
     }
 
     /** Αμφίδρομος συγχρονισμός στο ΤΟΠΙΚΟ δίκτυο. Το WebView (https) μπλοκάρει

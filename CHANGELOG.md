@@ -5,6 +5,46 @@ rollback να έχει πάντα κάτι έγκυρο να γυρίσει.
 
 ---
 
+### 1.5.2 — 2026-11-28
+- **Event editor στο κινητό:** οι ρυθμίσεις μπήκαν σε ενότητες (βασικά, κατηγορία/χρώμα,
+  τοποθεσία/σημειώσεις, επανάληψη/υπενθύμιση) με σύνοψη στην κλειστή κατάσταση.
+  Στο κινητό οι δευτερεύουσες ενότητες ξεκινούν κλειστές· τα κουμπιά αποθήκευσης/άκυρου
+  μένουν sticky κάτω. Όλα τα πεδία και οι λειτουργίες διατηρήθηκαν.
+- **Πίνακας σημειώσεων:** κλείνει αυτόματα πριν ανοίξει οποιοδήποτε dialog
+  (επεξεργασία, νέο γεγονός, λεπτομέρειες), ώστε να μην μένει από πάνω.
+  Διορθώθηκε η διαφάνεια: χρησιμοποιεί πλέον τα σωστά theme variables και είναι
+  αδιαφανής σε light και dark mode.
+- **Rolling physics + ήχος:** το άνοιγμα/κλείσιμο γίνεται με damped spring
+  (clip/rotate/opacity) σαν χαρτί/ύφασμα, με τοπικό ήχο `paper.wav`.
+  Σέβεται το `prefers-reduced-motion` και το soundEnabled. Ο ήχος UI δεν είναι
+  ήχος υπενθύμισης και δεν μπαίνει στη λίστα notification tones.
+- **Καθαρό πακέτο:** αφαιρέθηκαν τα αρχεία handoff/agent notes από το repo/zip.
+  Οι γενικές γνώσεις μεταφέρονται μόνο στην απάντηση της συνεδρίας, όχι ως αρχείο
+  μέσα στην εφαρμογή.
+
+### 1.5.1 — 2026-11-28
+- **Διόρθωση updater που απέτυχε στο 0% με «Δεν βρέθηκαν τα checksums».** Η πραγματική
+  αιτία δεν ήταν έλλειψη αρχείου: το GitHub έκανε 302 από το `SHA256SUMS.txt` προς
+  `release-assets.githubusercontent.com`, και ο native text-fetcher το μπλόκαρε.
+  Το γενικό `catch` το εμφάνιζε σαν «δεν βρέθηκαν checksums». Πλέον το SHA-256
+  διαβάζεται από το **GitHub API asset digest** (`api.github.com/.../releases/tags/...`),
+  χωρίς redirect σε CDN. Η επαλήθευση παραμένει υποχρεωτική και fail-closed.
+  Νέο κοινό module `release-assets.js` για stable και dev, με unit tests.
+- **Ευκολότερη σάρωση QR από laptop.** Μεγαλύτερη προβολή υψηλής αντίθεσης
+  (μαύρο/άσπρο, ρυθμιζόμενο μέγεθος, προαιρετική αντιστροφή), link QR με error
+  correction **H**, data chunks με **M** και μικρότερο μέγεθος, quiet zone 4 modules,
+  `attemptBoth` στο jsQR, continuous focus/exposure και φακός όπου υποστηρίζονται.
+  Η εφαρμογή δεν μπορεί να αλλάξει τη φωτεινότητα της οθόνης του OS.
+- **Supply chain:** `package-lock.json` για desktop/android wrappers, `npm ci` στο CI,
+  CycloneDX **SBOM** ανά release (npm + resolved Gradle runtime + vendored QR libs),
+  το SBOM μπαίνει στο `SHA256SUMS.txt`, και **build-provenance attestation** στα stable
+  releases. Τα dev SBOM μένουν στο ιδιωτικό κανάλι, χωρίς δημόσιο attestation.
+- **Secret scanning:** gitleaks στο CI με SHA-256-verified binary και `fetch-depth: 0`.
+  Στο δημόσιο ιστορικό (40 commits) βρέθηκαν **0 leaks**. Δεν καλύπτεται τοπικό
+  ιστορικό που δεν έχει ανέβει στο public repo.
+- Όλα τα GitHub Actions είναι pinned σε commit SHA. Τα CI test lists έγιναν `npm test`
+  ώστε να μην ξεχνιούνται νέα test files.
+
 ### Εργαλεία / CI (μετά το 1.2.6, χωρίς αλλαγή στον κώδικα της εφαρμογής)
 - **Διόρθωση «Repository is empty»:** το GitHub δεν επιτρέπει releases σε repo
   χωρίς commits. Το `ensure-dev-repo.mjs` αρχικοποιεί το άδειο ιδιωτικό repo με ένα

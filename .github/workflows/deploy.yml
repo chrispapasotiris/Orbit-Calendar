@@ -14,10 +14,14 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
-      - run: node --test tests/core.test.js tests/security.test.js tests/sync.test.js tests/native.test.js tests/ui.test.js tests/features.test.js tests/updates-sounds.test.js tests/updater.test.js tests/backup.test.js tests/feedback.test.js tests/boot.test.js tests/sync-ux.test.js tests/dev-repo.test.js
+      - name: Scan full git history for secrets (gitleaks, SHA-256 verified)
+        run: bash scripts/gitleaks-ci.sh
+      - run: npm test
       - run: node scripts/audit.mjs
   deploy:
     needs: test
@@ -26,23 +30,23 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
       # Stage ONLY the public site. Uploading '.' used to publish the whole repo,
       # including the Android signing keystore.
       - run: node scripts/stage-site.mjs
-      - uses: actions/configure-pages@v6
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       # Ένα run κρατάει τα artifacts ΟΛΩΝ των attempts. Αν το όνομα είναι σταθερό
       # ("github-pages"), ένα re-run δημιουργεί 2ο artifact με το ίδιο όνομα και το
       # deploy-pages αποτυγχάνει με "Multiple artifacts named github-pages".
       # Μοναδικό όνομα ανά attempt => το deploy βρίσκει πάντα ακριβώς ένα.
       # (upstream: actions/deploy-pages#338)
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: '_site'
           name: github-pages-${{ github.run_attempt }}
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         with:
           artifact_name: github-pages-${{ github.run_attempt }}

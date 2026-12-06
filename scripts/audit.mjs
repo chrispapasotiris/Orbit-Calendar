@@ -43,6 +43,7 @@ const isAllowed = u => (/^https?:\/\/www\.w3\.org\//.test(u)
   || /^https:\/\/raw\.githubusercontent\.com\/\$\{owner\}\/\$\{repo\}\/main\/\$\{path\}[`,:]*/.test(u)
   || /^https:\/\/api\.github\.com\/repos\/\$\{owner\}\/\$\{repo\}\/contents\/\$\{path\}[`,:]*/.test(u)
   || u.replace(/[`,]*$/, '') === 'https://api.github.com/repos/'
+  || /^https:\/\/api\.github\.com\/repos\/\$\{repo\}\/releases\/tags\/\$\{tag\}[`,;]*$/.test(u)
   || /^https:\/\/api\.github\.com\/repos\/\$\{repo\}\$\{suffix\}/.test(u)
   // Ανάκαμψη μετονομασίας: το Pages URL δεν ακολουθεί rename, το API ναι.
   || /^https:\/\/api\.github\.com\/repos\/\$\{repo\}`/.test(u)
@@ -115,7 +116,7 @@ check('Developer roadmap is present and sanitized', /function openRoadmap/.test(
 check('A new native bundle boots its own release (web stays consent-gated)', /var isNative = !!\(window\.Capacitor \|\| location\.protocol === 'file:'\)/.test(boot) && /bundledDefault/.test(boot) && /if \(isNative && bundledChanged/.test(boot));
 check('Android installs through a PackageInstaller session', /MODE_FULL_INSTALL/.test(await read('native/android/plugin/OrbitUpdaterPlugin.java')) && /session\.commit\(pi\.getIntentSender\(\)\)/.test(await read('native/android/plugin/OrbitUpdaterPlugin.java')));
 check('Stopping the camera fully releases the capture device', /video\.srcObject = null/.test(updApp) && /removeAttribute\('src'\)/.test(updApp) && /stopCam\(true\)/.test(updApp));
-check('Sync QR is large and error-corrected enough to scan', /window\.qrcode\(0, 'M'\)/.test(updApp) && /Math\.max\(4, Math\.floor\(target/.test(updApp));
+check('Sync QR is large and error-corrected enough to scan', /window\.qrcode\(0, ecc\)/.test(updApp) && /ecc: 'H', target: 560/.test(updApp) && /ecc: 'M', target: 560/.test(updApp) && /Math\.max\(4, Math\.floor\(target/.test(updApp) && /const quiet = cell \* 4;/.test(updApp));
 check('Sync distinguishes a wrong code from a damaged scan', /e\.code = 'bad-code'/.test(await read(join(dir,'sync.js'))) && /e\.code = 'corrupt-payload'/.test(await read(join(dir,'sync.js'))));
 check('Single-chunk sync hides the dead QR navigation buttons', /const multi = pkg\.chunks\.length > 1;/.test(updApp) && /b\.hidden = !multi;/.test(updApp));
 check('A noncommercial license is shipped', (await read('LICENSE')).includes('PolyForm Noncommercial License 1.0.0') && /Required Notice:/.test(await read('LICENSE')));
@@ -147,7 +148,7 @@ check('CI publishes installer checksums for both channels', /make-checksums\.mjs
 check('Android pins the repo and re-checks every redirect hop', /expectedRepo\(\)/.test(pluginSrc) && /isAllowedRedirect\(next\)/.test(pluginSrc));
 
 const sdkYmls = await Promise.all(['native.yml','dev.yml'].map(f=>read(join('.github/workflows',f))));
-check('Android SDK setup does not depend on hardcoded runner paths', sdkYmls.every(y=>/android-actions\/setup-android@v4/.test(y)) && sdkYmls.every(y=>!/usr\/local\/lib\/android\/sdk/.test(y)));
+check('Android SDK setup does not depend on hardcoded runner paths', sdkYmls.every(y=>/android-actions\/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd/.test(y)) && sdkYmls.every(y=>!/usr\/local\/lib\/android\/sdk/.test(y)));
 
 const signSteps = await Promise.all(['native.yml','dev.yml'].map(f=>read(join('.github/workflows',f))));
 check('Missing signing secrets fail early and name the repo', signSteps.every(y=>/Λείπουν ή είναι κενά τα secrets/.test(y) && /\$GITHUB_REPOSITORY/.test(y) && /ΟΧΙ Variables/.test(y)));
@@ -163,7 +164,7 @@ check('The full Gradle log is kept as an artifact even when the build fails', sd
 
 const mirrorInit = await read('native/android/ci-mirror.init.gradle');
 check('Android avoids Maven Central rate limits via the official Google mirror', /maven-central\.storage-download\.googleapis\.com\/maven2/.test(mirrorInit) && /pluginManagement\.repositories/.test(mirrorInit) && /buildscript\.repositories/.test(mirrorInit) && sdkYmls.every(y=>/--init-script \.\.\/ci-mirror\.init\.gradle/.test(y)));
-check('Gradle dependencies are cached so CI stops hammering Maven Central', sdkYmls.every(y=>/actions\/cache@v4/.test(y) && /~\/\.gradle\/caches\/modules-2/.test(y)));
+check('Gradle dependencies are cached so CI stops hammering Maven Central', sdkYmls.every(y=>/actions\/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9/.test(y) && /~\/\.gradle\/caches\/modules-2/.test(y)));
 
 // Κάθε job που τρέχει script του repo ΠΡΕΠΕΙ να κάνει checkout πρώτα.
 // Χωρίς αυτό ο runner δεν έχει τα αρχεία και πέφτει με MODULE_NOT_FOUND

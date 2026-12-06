@@ -7,6 +7,8 @@ on:
       - 'v*'
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 concurrency:
   group: native-${{ github.ref }}
   cancel-in-progress: false
@@ -15,12 +17,16 @@ jobs:
     name: Verify web + native config
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      - name: Scan full git history for secrets (gitleaks, SHA-256 verified)
+        run: bash scripts/gitleaks-ci.sh
       - name: Run tests
-        run: node --test tests/core.test.js tests/security.test.js tests/sync.test.js tests/native.test.js tests/ui.test.js tests/features.test.js tests/updates-sounds.test.js tests/updater.test.js tests/backup.test.js tests/feedback.test.js tests/boot.test.js tests/sync-ux.test.js tests/dev-repo.test.js
+        run: npm test
       - name: Run security/offline audit
         run: node scripts/audit.mjs
   desktop:
@@ -35,12 +41,12 @@ jobs:
       run:
         working-directory: native/desktop
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Apply stable channel identity
         run: node ../apply-channel.mjs stable
         env:
@@ -52,7 +58,14 @@ jobs:
           ORBIT_CHANNEL: stable
       - name: Build installers
         run: npm run dist
-      - uses: actions/upload-artifact@v7
+      - name: Generate desktop npm SBOM (includes Electron/build deps)
+        run: node ../../scripts/npm-sbom.mjs package-lock.json orbit-desktop-sbom.cdx.json desktop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: orbit-desktop-sbom-${{ matrix.os }}
+          path: native/desktop/orbit-desktop-sbom.cdx.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: orbit-desktop-${{ matrix.os }}
           path: |
@@ -68,11 +81,11 @@ jobs:
       run:
         working-directory: native/android
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
@@ -80,13 +93,13 @@ jobs:
       # τις άδειες. Πριν ψάχναμε το sdkmanager σε hardcoded μονοπάτια του runner
       # image, που αλλάζουν μεταξύ εκδόσεων του ubuntu-latest.
       - name: Prepare Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: false
           packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Apply stable channel identity
         run: node ../apply-channel.mjs stable
         env:
@@ -149,7 +162,7 @@ jobs:
       # runners. Το cache μειώνει δραστικά τα requests προς το Central — αυτή
       # είναι η επίσημη σύσταση της Sonatype, όχι το retry.
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -176,7 +189,7 @@ jobs:
           fi
       - name: Upload Gradle log (even on failure)
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gradle-log-stable
           path: native/android/gradle.log
@@ -186,7 +199,19 @@ jobs:
           VERSION=$(node -p "require('./package.json').version")
           cp android/app/build/outputs/apk/debug/app-debug.apk "Orbit-Calendar-${VERSION}-android.apk"
           ls -lh "Orbit-Calendar-${VERSION}-android.apk"
-      - uses: actions/upload-artifact@v7
+      - name: Generate Android SBOMs (resolved Gradle runtime + npm wrapper)
+        run: |
+          cd android
+          ./gradlew :app:dependencies --configuration debugRuntimeClasspath --no-daemon --console=plain             --init-script ../ci-mirror.init.gradle > ../gradle-dependencies.txt
+          cd ..
+          node ../../scripts/gradle-sbom.mjs gradle-dependencies.txt orbit-android-gradle-sbom.cdx.json
+          node ../../scripts/npm-sbom.mjs package-lock.json orbit-android-npm-sbom.cdx.json android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: orbit-android-sbom
+          path: native/android/orbit-android-*-sbom.cdx.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: orbit-android-apk
           path: native/android/Orbit-Calendar-*-android.apk
@@ -200,14 +225,14 @@ jobs:
       # ΧΩΡΙΣ checkout το repo δεν υπάρχει στον runner, άρα το
       # scripts/make-checksums.mjs λείπει και το job πέφτει με MODULE_NOT_FOUND.
       # Τα artifacts από μόνα τους δεν περιέχουν τα scripts του repo.
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       # ΜΟΝΟ τα installers. Χωρίς `pattern` το download-artifact κατεβάζει ΟΛΑ
       # τα artifacts, μαζί και το gradle-log-*, που μετά ανέβαινε στο δημόσιο
       # Release. Τα logs μένουν στα artifacts του run, δεν δημοσιεύονται.
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts
           pattern: orbit-*
@@ -217,9 +242,21 @@ jobs:
       # Δεύτερη δικλείδα: ό,τι κι αν κατέβηκε, δημοσιεύονται μόνο installers.
       - name: Keep only publishable installers
         run: node scripts/prune-artifacts.mjs artifacts
-      - name: Hash the installers
+      - name: Merge SBOMs for this release
+        run: node scripts/merge-sbom.mjs artifacts "$GITHUB_REF_NAME"
+      - name: Hash installers and SBOM
         run: node scripts/make-checksums.mjs artifacts
-      - uses: softprops/action-gh-release@v3
+      - name: Attest build provenance (GitHub Sigstore / SLSA-style)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            artifacts/**/*.apk
+            artifacts/**/*.deb
+            artifacts/**/*.exe
+            artifacts/**/*.AppImage
+            artifacts/**/*-sbom.cdx.json
+            artifacts/**/SHA256SUMS.txt
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: artifacts/**
           generate_release_notes: true

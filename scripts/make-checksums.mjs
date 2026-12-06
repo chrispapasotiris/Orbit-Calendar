@@ -25,7 +25,7 @@ async function* walk(d) {
 
 const lines = [];
 for await (const p of walk(dir)) {
-  if (!/\.(apk|deb|exe|AppImage)$/i.test(p)) continue;
+  if (!/\.(apk|deb|exe|AppImage)$/i.test(p) && !/-sbom\.cdx\.json$/i.test(p)) continue;
   const hash = createHash('sha256').update(await readFile(p)).digest('hex');
   const name = p.split(/[\\/]/).pop();
   lines.push(`${hash}  ${name}`);
@@ -33,4 +33,4 @@ for await (const p of walk(dir)) {
 if (!lines.length) { console.error(`✖ Δεν βρέθηκαν installers στο ${dir}`); process.exit(1); }
 lines.sort();
 await writeFile(join(dir, 'SHA256SUMS.txt'), lines.join('\n') + '\n');
-console.log(`✔ SHA256SUMS.txt (${lines.length} αρχεία)\n` + lines.join('\n'));
+console.log(`✔ SHA256SUMS.txt (${lines.length} αρχεία, συμπεριλαμβανομένου SBOM)\n` + lines.join('\n'));
