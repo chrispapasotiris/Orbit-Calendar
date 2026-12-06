@@ -2,6 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
+// Τα tests πρέπει να τρέχουν και σε αποσυμπιεσμένο zip (χωρίς .git).
+// Στο CI όμως το git είναι υποχρεωτικό — εκεί δεν παρακάμπτεται τίποτα.
+async function trackedFiles(t) {
+  const { execFileSync } = await import('node:child_process');
+  try {
+    return execFileSync('git', ['ls-files'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n');
+  } catch {
+    if (process.env.CI || process.env.GITHUB_ACTIONS) throw new Error('git ls-files απέτυχε μέσα στο CI — το checkout λείπει.');
+    t?.skip?.('δεν είναι git repo (τρέχεις σε αποσυμπιεσμένο zip) — τρέξε τα tests μέσα στο ~/calendar');
+    return null;
+  }
+}
+
+
 const read = p => readFile(new URL('../' + p, import.meta.url), 'utf8');
 const versions = JSON.parse(await read('versions.json'));
 
@@ -317,10 +331,9 @@ test('rename helper rewrites docs but never touches immutable releases', async (
   assert.match(doc, /δεν επιτρέπει κενά/);
 });
 
-test('owner-only material is separated from the public repo', async () => {
-  const { execFileSync } = await import('node:child_process');
-  const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n');
-  assert.ok(!tracked.some(f => f.startsWith('private/')), 'private/ must never be committed');
+test('owner-only material is separated from the public repo', async t => {
+  const tracked = await trackedFiles(t);
+  if (tracked) assert.ok(!tracked.some(f => f.startsWith('private/')), 'private/ must never be committed');
   assert.match(await read('.gitignore'), /^private\/$/m);
   // CI scripts must not depend on owner-only tools
   for (const f of ['native.yml', 'dev.yml', 'deploy.yml']) {

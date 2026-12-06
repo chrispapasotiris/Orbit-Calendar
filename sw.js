@@ -6,10 +6,10 @@
  * The app, not the service worker, decides when to check for updates.
  */
 const SHELL_CACHE = 'orbit-shell-v1';
-const INITIAL_RELEASE = '1.4.0';
+const INITIAL_RELEASE = '1.5.0';
 const RELEASE_CACHE = v => `orbit-release-${v}`;
 const SHELL_FILES = ['./', './index.html', './boot.js', './boot.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
-const RELEASE_FILES = ["app.js","backup.js","core.js","dev-repo.js","feedback.js","files.js","i18n.js","index.html","jsQR.js","qrcode.min.js","sounds.js","storage.js","styles.css","sync.js","sounds/bell.wav","sounds/chime.wav","sounds/double.wav","sounds/drop.wav","sounds/marimba.wav","sounds/ping.wav","sounds/pulse.wav","sounds/rise.wav","sounds/soft.wav","sounds/sweep.wav"];
+const RELEASE_FILES = ["app.js","backup.js","core.js","dev-repo.js","feedback.js","files.js","history.js","i18n.js","index.html","jsQR.js","qrcode.min.js","sounds.js","storage.js","styles.css","sync.js","sounds/bell.wav","sounds/chime.wav","sounds/double.wav","sounds/drop.wav","sounds/marimba.wav","sounds/ping.wav","sounds/pulse.wav","sounds/rise.wav","sounds/soft.wav","sounds/sweep.wav"];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

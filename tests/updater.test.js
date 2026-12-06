@@ -2,6 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
+// Τα tests πρέπει να τρέχουν και σε αποσυμπιεσμένο zip (χωρίς .git).
+// Στο CI όμως το git είναι υποχρεωτικό — εκεί δεν παρακάμπτεται τίποτα.
+async function trackedFiles(t) {
+  const { execFileSync } = await import('node:child_process');
+  try {
+    return execFileSync('git', ['ls-files'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n');
+  } catch {
+    if (process.env.CI || process.env.GITHUB_ACTIONS) throw new Error('git ls-files απέτυχε μέσα στο CI — το checkout λείπει.');
+    t?.skip?.('δεν είναι git repo (τρέχεις σε αποσυμπιεσμένο zip) — τρέξε τα tests μέσα στο ~/calendar');
+    return null;
+  }
+}
+
+
 const read = p => readFile(new URL('../' + p, import.meta.url), 'utf8');
 const versions = JSON.parse(await read('versions.json'));
 const dir = `releases/${versions.latest}/`;
@@ -95,7 +109,7 @@ test('web release caching still verifies SHA-256 while reporting bytes', async (
   assert.match(fn, /αποτυχία επαλήθευσης ακεραιότητας/);
 });
 
-test('CI signs every APK with the same key so updates can install over the old app', async () => {
+test('CI signs every APK with the same key so updates can install over the old app', async t => {
   const sign = await read('native/android/sign-android.mjs');
   assert.match(sign, /storeType "PKCS12"/);
   assert.match(sign, /android\.buildTypes\.debug\.signingConfig = android\.signingConfigs\.orbit/);
@@ -106,9 +120,8 @@ test('CI signs every APK with the same key so updates can install over the old a
   // REGRESSION: a keystore used to be committed here with a hardcoded password,
   // and the Pages deploy published the whole repo — so the signing key and its
   // password were both public. The key must now come only from GitHub Secrets.
-  const { execSync } = await import('node:child_process');
-  const tracked = execSync('git ls-files', { encoding: 'utf8' }).split('\n');
-  const keystores = tracked.filter(f => /\.(p12|pfx|jks|keystore)$/i.test(f));
+  const tracked = await trackedFiles(t);
+  const keystores = (tracked || []).filter(f => /\.(p12|pfx|jks|keystore)$/i.test(f));
   // Name the offending files: a bare "no keystore may be committed" left the
   // developer guessing which path was still tracked after an unzip overlay.
   assert.deepEqual(keystores, [],

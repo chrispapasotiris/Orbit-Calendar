@@ -128,8 +128,19 @@ const desktopSrc = await read('native/desktop/main.cjs');
 check('Sync code fingerprint costs a full PBKDF2 (no cheap-hash shortcut)', /deriveBits\(code, salt\)/.test(await read(join(dir,'sync.js'))) && /orbit-code-check-v2/.test(await read(join(dir,'sync.js'))) && !/s\.digest\('SHA-256', data\)/.test(await read(join(dir,'sync.js'))));
 check('Pages publishes only the staged site, never the whole repo', /node scripts\/stage-site\.mjs/.test(deployYml) && /path: '_site'/.test(deployYml) && !/path: '\.'/.test(deployYml));
 check('Site staging refuses to publish key material', /p12\|pfx\|jks\|keystore\|pem\|key/.test(await read('scripts/stage-site.mjs')));
-const trackedKeys = (await import('node:child_process')).execSync('git ls-files', {encoding:'utf8'}).split('\n').filter(f=>/\.(p12|pfx|jks|keystore)$/i.test(f));
-check('No signing keystore is committed', trackedKeys.length === 0, trackedKeys.join(', '));
+// Σε αποσυμπιεσμένο zip δεν υπάρχει .git — οι έλεγχοι git παρακάμπτονται με
+// σαφή ένδειξη. Στο CI το git είναι υποχρεωτικό και δεν παρακάμπτεται τίποτα.
+async function gitTracked() {
+  try {
+    return (await import('node:child_process')).execFileSync('git', ['ls-files'], { encoding: 'utf8', stdio: ['ignore','pipe','ignore'] }).split('\n');
+  } catch {
+    if (process.env.CI || process.env.GITHUB_ACTIONS) throw new Error('git ls-files απέτυχε μέσα στο CI.');
+    return null;
+  }
+}
+const trackedAll = await gitTracked();
+const trackedKeys = (trackedAll || []).filter(f=>/\.(p12|pfx|jks|keystore)$/i.test(f));
+check('No signing keystore is committed', trackedKeys.length === 0, trackedAll ? trackedKeys.join(', ') : 'skip: όχι git repo');
 check('Android signing requires secrets with no public fallback', !/'orbit-calendar'/.test(await read('native/android/sign-android.mjs')) && /Δεν υπάρχει πλέον fallback/.test(await read('native/android/sign-android.mjs')));
 check('Installers are hash-verified before install on both platforms', /sha256Of\(dest\)/.test(pluginSrc) && /Λείπει το checksum/.test(pluginSrc) && /createHash\('sha256'\)\.update\(fs\.readFileSync\(saved\)\)/.test(desktopSrc) && /function fetchAssetHash/.test(updApp));
 check('CI publishes installer checksums for both channels', /make-checksums\.mjs artifacts/.test(await read('.github/workflows/native.yml')) && /make-checksums\.mjs artifacts/.test(await read('.github/workflows/dev.yml')));
@@ -215,8 +226,8 @@ check('The rename helper cannot rewrite immutable release files', !hasPrivate ||
 
 // Owner-only υλικό (προσωπικοί οδηγοί, διαγνωστικά, ονόματα repo) δεν πρέπει
 // να είναι committed nor published. Το GitHub repo είναι δημόσιο.
-const trackedPrivate = (await import('node:child_process')).execSync('git ls-files', {encoding:'utf8'}).split('\n').filter(f=>f.startsWith('private/'));
-check('Owner-only docs and tools are never committed to the public repo', trackedPrivate.length === 0, trackedPrivate.join(', '));
+const trackedPrivate = (trackedAll || []).filter(f=>f.startsWith('private/'));
+check('Owner-only docs and tools are never committed to the public repo', trackedPrivate.length === 0, trackedAll ? trackedPrivate.join(', ') : 'skip: όχι git repo');
 const gi = await read('.gitignore');
 check('The private/ directory is gitignored', /^private\/$/m.test(gi));
 const stageSrc = await read('scripts/stage-site.mjs');
@@ -251,6 +262,14 @@ check('Update metadata survives a blocked github.io DNS (raw + API mirrors)', /f
 
 const joinApp = await read(join(dir, 'app.js'));
 check('Two-way live sync: one QR, one code, both devices updated, LAN-only + TTL', /async function syncHostFlow/.test(joinApp) && /syncReply\(\{ id, payload: mine\.payload \}\)/.test(joinApp) && /async function syncJoinFlow/.test(joinApp) && /isLanSyncUrl/.test(await read('native/android/plugin/OrbitUpdaterPlugin.java')) && /10 \* 60 \* 1000/.test(await read('native/desktop/main.cjs')));
+
+// 1.5.0 — custom επανάληψη, πίνακας σημειώσεων, opt-in ιστορικό τίτλων.
+const v15app = await read(join(dir, 'app.js'));
+const v15core = await read(join(dir, 'core.js'));
+check('Custom recurrence is bounded and survives ICS round-trip', /export const MAX_INTERVAL/.test(v15core) && /export function normalizeInterval/.test(v15core) && /INTERVAL=\$\{e\.recurrence\.interval\}/.test(v15core) && /const interval = normalizeInterval\(/.test(v15core) && /const steps = index \* step/.test(v15core));
+check('Notes panel escapes user content and never opens external links', /class="note-body" data-nt>\$\{h\(e\.notes\)\}/.test(v15app) && /data-goto="\$\{h\(e\.id\)\}"/.test(v15app) && !/function gotoEventFromNotes[\s\S]{0,600}window\.open/.test(v15app));
+check('Title history is opt-in, stores only titles, and is wiped when disabled', /titleHistoryEnabled: false/.test(v15core) && /s\.titleHistoryEnabled \? normalizeHistory\(s\.titleHistory\) : \[\]/.test(v15core) && /if \(this\.settings\.titleHistoryEnabled\)/.test(await read(join(dir, 'storage.js'))));
+check('Title suggestions ignore accents/case/final sigma', /normalize\('NFD'\)/.test(await read(join(dir, 'history.js'))) && /replace\(\/ς\/g, 'σ'\)/.test(await read(join(dir, 'history.js'))));
 
 let fail = 0;
 for (const r of results) { console.log(`${r.pass?'✅':'❌'} ${r.name}${r.detail?' — '+r.detail:''}`); if (!r.pass) fail++; }
