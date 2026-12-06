@@ -249,10 +249,14 @@ jobs:
       # Publish hashes next to the installers so the app can refuse a corrupt
       # or substituted APK/deb/exe before handing it to the system installer.
       # Δεύτερη δικλείδα: ό,τι κι αν κατέβηκε, δημοσιεύονται μόνο installers.
-      - name: Keep only publishable installers
-        run: node scripts/prune-artifacts.mjs artifacts
+      # Πρώτα ενώνουμε τα επιμέρους SBOM σε ένα τελικό, μετά καθαρίζουμε τα
+      # partials/logs/keys, και μόνο τότε υπολογίζουμε hashes. Αν το prune έτρεχε
+      # πριν το merge, θα διέγραφε τα inputs του merge· αν έτρεχε μετά το merge
+      # με τον παλιό κανόνα, άφηνε τα partial SBOMs να δημοσιευτούν.
       - name: Merge SBOMs for this dev release (private artifact only)
         run: node scripts/merge-sbom.mjs artifacts "$GITHUB_REF_NAME"
+      - name: Keep only publishable installers + final SBOM
+        run: node scripts/prune-artifacts.mjs artifacts
       - name: Hash installers and SBOM
         run: node scripts/make-checksums.mjs artifacts
       - name: Build the rolling dev manifest

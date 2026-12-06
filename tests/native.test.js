@@ -275,8 +275,10 @@ test('only installers reach a Release — logs and keys are pruned', async () =>
   const dir = join(root, 'artifacts');
   await mkdir(dir);
   const keep = ['Orbit-Calendar-1.2.6-android.apk', 'Orbit-Calendar-1.2.6-linux-amd64.deb',
-    'Orbit-Calendar-1.2.6-win-x64.exe', 'Orbit-Calendar-1.2.6-linux-x86_64.AppImage'];
-  const drop = ['gradle.log', 'orbit-release.b64', 'secret.p12', 'notes.md'];
+    'Orbit-Calendar-1.2.6-win-x64.exe', 'Orbit-Calendar-1.2.6-linux-x86_64.AppImage',
+    'Orbit-Calendar-1.2.6-sbom.cdx.json'];
+  const drop = ['gradle.log', 'orbit-release.b64', 'secret.p12', 'notes.md',
+    'orbit-android-npm-sbom.cdx.json', 'orbit-android-gradle-sbom.cdx.json', 'orbit-desktop-sbom.cdx.json'];
   for (const n of [...keep, ...drop]) await writeFile(join(dir, n), 'x');
   try {
     const out = execFileSync(process.execPath, ['scripts/prune-artifacts.mjs', dir], { encoding: 'utf8' });
@@ -293,6 +295,8 @@ test('CI downloads only installer artifacts, never the gradle log', async () => 
     const rel = y.slice(y.indexOf('\n  release:'));
     assert.match(rel, new RegExp('pattern: ' + pat.replace('*', '\\*')));
     assert.match(rel, /prune-artifacts\.mjs artifacts/);
+    assert.ok(rel.indexOf('merge-sbom.mjs') < rel.indexOf('prune-artifacts.mjs'),
+      f + ': merge must run before prune so partial SBOMs exist as inputs');
     assert.ok(rel.indexOf('prune-artifacts.mjs') < rel.indexOf('make-checksums.mjs artifacts'),
       f + ': prune must run before hashing');
   }

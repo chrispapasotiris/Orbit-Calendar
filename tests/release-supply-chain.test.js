@@ -65,13 +65,15 @@ test('SBOM scripts produce CycloneDX and release merges/hashes them', async () =
   const mk = await read('scripts/make-checksums.mjs');
   assert.match(mk, /-sbom\\\.cdx\\\.json/);
   const prune = await read('scripts/prune-artifacts.mjs');
-  assert.match(prune, /-sbom\\\.cdx\\\.json/);
+  assert.match(prune, /FINAL_SBOM/);
+  assert.match(prune, /Orbit-\(Calendar\|Dev\)/);
   for (const wf of ['native.yml', 'dev.yml']) {
     const y = await read('.github/workflows/' + wf);
     assert.match(y, /npm-sbom\.mjs/);
     assert.match(y, /gradle-sbom\.mjs/);
     assert.match(y, /merge-sbom\.mjs artifacts/);
-    assert.ok(y.indexOf('merge-sbom.mjs') < y.indexOf('make-checksums.mjs artifacts'));
+    assert.ok(y.indexOf('merge-sbom.mjs') < y.indexOf('prune-artifacts.mjs'));
+    assert.ok(y.indexOf('prune-artifacts.mjs') < y.indexOf('make-checksums.mjs artifacts'));
   }
 });
 test('stable releases get build-provenance attestation; dev stays private', async () => {
@@ -100,4 +102,12 @@ test('Pages deploy waits for artifact visibility before deploy-pages (transient 
   assert.ok(wait > 0 && wait < deploy, 'wait step must precede deploy-pages');
   assert.match(y, /grep -Fxq "\$ARTIFACT_NAME"/);
   assert.match(y, /github-pages-\$\{\{ github\.run_attempt \}\}/);
+});
+
+test('existing releases can be cleaned of partial SBOMs without downloading installers', async () => {
+  const s = await read('scripts/clean-release-assets.mjs');
+  assert.match(s, /repos\/\$\{repo\}\/releases\/assets\/\$\{a\.id\}/);
+  assert.match(s, /a\.digest\.slice\(7\)/);
+  assert.match(s, /--clobber/);
+  assert.doesNotMatch(s, /console\.log\([^)]*token/i);
 });
