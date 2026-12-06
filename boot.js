@@ -3,7 +3,7 @@
      Active version + last-known-good history are stored locally, so a broken
      future release can never strand the user: this shell offers cached rollback. */
   (function () {
-    var DEFAULT_VERSION = '1.5.3';
+    var DEFAULT_VERSION = '1.5.4';
     var KEY = 'orbit.release.v1';
     function valid(v){ return /^\d+\.\d+\.\d+$/.test(v || ''); }
     function readState(){ try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e){ return {}; } }

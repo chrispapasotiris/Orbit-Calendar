@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -46,6 +47,25 @@ jobs:
         with:
           path: '_site'
           name: github-pages-${{ github.run_attempt }}
+      # Το artifacts API μερικές φορές αργεί να εμφανίσει ένα artifact που μόλις
+      # ανέβηκε: το deploy-pages αποτυγχάνει με "No artifacts named ... were found"
+      # ενώ το upload πέτυχε (transient metadata lag, όχι λάθος κώδικα).
+      # Περιμένουμε να γίνει ορατό πριν καλέσουμε το deploy-pages.
+      - name: Wait until the Pages artifact is visible in the run API
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          for i in $(seq 1 45); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+                 --jq '.artifacts[].name' | grep -Fxq "$ARTIFACT_NAME"; then
+              echo "artifact $ARTIFACT_NAME is visible"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "artifact $ARTIFACT_NAME never became visible" >&2
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         with:

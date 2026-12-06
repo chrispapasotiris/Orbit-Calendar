@@ -91,3 +91,13 @@ test('GitHub Actions are pinned to commit SHAs', async () => {
     for (const u of uses) assert.match(u, /@[0-9a-f]{40}$/, wf + ' unpinned action: ' + u);
   }
 });
+
+test('Pages deploy waits for artifact visibility before deploy-pages (transient API lag)', async () => {
+  const y = await read('.github/workflows/deploy.yml');
+  assert.match(y, /actions: read/);
+  const wait = y.indexOf('Wait until the Pages artifact is visible');
+  const deploy = y.indexOf('uses: actions/deploy-pages@');
+  assert.ok(wait > 0 && wait < deploy, 'wait step must precede deploy-pages');
+  assert.match(y, /grep -Fxq "\$ARTIFACT_NAME"/);
+  assert.match(y, /github-pages-\$\{\{ github\.run_attempt \}\}/);
+});
