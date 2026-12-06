@@ -197,11 +197,10 @@ test('το περιεχόμενο σημειώσεων/τίτλων περνά �
 
 test('το άνοιγμα σαν πάπυρος υπάρχει και σέβεται το reduced-motion', async () => {
   const css = await read(dir + 'styles.css');
-  assert.match(css, /\.notes-panel\{/);
-  assert.match(css, /--u:0/);
-  assert.match(css, /\.notes-panel\.open\{--u:1\}/);
-  assert.match(css, /clip-path:inset\(0 0 calc\(\(1 - var\(--u\)\) \* 100%\) 0 round 16px\)/);
-  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.notes-panel/);
+  assert.match(css, /\.notes-panel\{[^}]*height:0/s);
+  assert.match(css, /\.notes-sheet\{/);
+  assert.match(css, /\.notes-curl\{/);
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.notes-sheet/);
   assert.match(css, /\.title-suggest\{/);
 });
 

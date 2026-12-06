@@ -1,6 +1,6 @@
 {
   "name": "orbit-calendar-android",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "private": true,
   "description": "Orbit Calendar Android wrapper (Capacitor)",
   "scripts": {
