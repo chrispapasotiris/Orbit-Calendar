@@ -135,8 +135,8 @@ test('CI signs every APK with the same key so updates can install over the old a
 test('installers are hash-verified before the system installer sees them', async () => {
   const app = await read(dir + 'app.js');
   assert.match(app, /async function fetchAssetHash/);
-  // Η επαλήθευση γίνεται από το GitHub API digest, όχι από redirect-ευπαθές checksum txt.
-  assert.match(app, /api\.github\.com\/repos\/\$\{repo\}\/releases\/tags\/\$\{tag\}/);
+  // 1.6.1: η επαλήθευση γίνεται από τα ML-DSA-signed SHA256SUMS (CDN), ΟΧΙ από το rate-limited API.
+  assert.doesNotMatch(app.split('async function fetchAssetHash(')[1].split('\n}')[0], /api\.github\.com/);
   assert.match(app, /fetchVerifiedSums\(repo, tag, httpText\)/);
   assert.match(await read(dir + 'release-assets.js'), /δεν γίνεται bypass/);
   assert.match(app, /fetchDevAssetHash\(/);

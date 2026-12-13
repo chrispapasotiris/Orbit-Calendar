@@ -1,0 +1,7 @@
+{
+  "app": "Orbit Calendar",
+  "alg": "ML-DSA-65",
+  "fips": "204",
+  "vk": null,
+  "note": "PLACEHOLDER. Run `node scripts/gen-update-key.mjs` on YOUR machine to generate the real keypair; commit the public key it writes. The private key must never leave your machine."
+}

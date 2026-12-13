@@ -12,12 +12,16 @@
  * is not a root of trust. This script is the only place the private key is created.
  */
 import { writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { dsaKeypair } from '../releases/1.6.0/pq.js';
 
 const kp = await dsaKeypair();
 const doc = { app: 'Orbit Calendar', alg: 'ML-DSA-65', fips: '204', vk: kp.vk, createdAt: new Date().toISOString() };
 writeFileSync('release-vk.json', JSON.stringify(doc, null, 2) + '\n');
 writeFileSync('releases/1.6.0/release-vk.json', JSON.stringify(doc, null, 2) + '\n');
+// The release folder is integrity-pinned: rewriting release-vk.json changes its hash,
+// so refresh the manifest immediately or the integrity test will (correctly) fail.
+execFileSync(process.execPath, ['scripts/refresh-integrity.mjs'], { stdio: 'inherit' });
 console.log('✔ Public key written to release-vk.json (commit this).');
 console.log('');
 console.log('PRIVATE KEY — copy into GitHub secret ORBIT_MLDSA_SK, then clear your terminal.');

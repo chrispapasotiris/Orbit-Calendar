@@ -362,7 +362,7 @@ test('Android update checks bypass the WebView via native HTTP', async () => {
   const disc = app.split('async function discoverUpdateSource(')[1].split('\n}')[0];
   assert.match(disc, /httpText\(/);
   const hash = app.split('async function fetchAssetHash(')[1].split('\n}')[0];
-  assert.match(hash, /httpText\(url\)/);
+  assert.doesNotMatch(hash, /api\.github\.com/); // 1.6.1: hash path is API-free (rate-limit/VPN 403)
   assert.match(hash, /fetchVerifiedSums\(repo, tag, httpText\)/);
 
   const java = await read('native/android/plugin/OrbitUpdaterPlugin.java');

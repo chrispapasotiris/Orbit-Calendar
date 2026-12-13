@@ -5,7 +5,18 @@ rollback να έχει πάντα κάτι έγκυρο να γυρίσει.
 
 ---
 
-### 1.6.0 — Post-quantum & ανάκτηση
+### 1.6.1 — Ενημερώσεις χωρίς το rate-limited GitHub API + Pages PQ
+
+- **Το hash path των ενημερώσεων δεν καλεί πλέον το `api.github.com`** (rate-limit ~60/h ανά IP·
+  VPN/datacenter IPs → 403 που μπλόκαρε την in-app ενημέρωση). Τα hashes έρχονται μόνο από τα
+  ML-DSA-signed `SHA256SUMS` στο `github.com/releases/download` (CDN).
+- **Το Pages σερβίρει πλέον `release-vk.json` + `vendor/`** (το `stage-site.mjs` τα παρέλειπε·
+  χωρίς αυτά οι συσκευές δεν επαληθεύουν υπογραφές / δεν φορτώνουν το PQ wasm).
+- Regression tests: API-free fetchAssetHash + Pages staging περιλαμβάνει vk/vendor.
+
+---
+
+## 1.6.0 — Post-quantum & ανάκτηση
 
 - **ML-DSA-65 (FIPS 204) root of trust ενημερώσεων:** το CI υπογράφει τα `SHA256SUMS.txt`
   (`SHA256SUMS.mldsa`)· η συσκευή επαληθεύει με το committed δημόσιο κλειδί (`release-vk.json`)

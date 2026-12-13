@@ -19,8 +19,11 @@ const FILES = [
   'index.html', 'boot.js', 'boot.css', 'sw.js',
   'manifest.webmanifest', 'versions.json', '.nojekyll',
   'LICENSE', 'THIRD_PARTY_NOTICES.md',
+  // 1.6.1: the PQ update root of trust + the wasm crypto must be served by Pages,
+  // otherwise devices cannot verify signatures / load post-quantum crypto.
+  'release-vk.json',
 ];
-const DIRS = ['icons', 'releases'];
+const DIRS = ['icons', 'releases', 'vendor'];
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });

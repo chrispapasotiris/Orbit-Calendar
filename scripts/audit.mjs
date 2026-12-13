@@ -232,7 +232,7 @@ check('Owner-only docs and tools are never committed to the public repo', tracke
 const gi = await read('.gitignore');
 check('The private/ directory is gitignored', /^private\/$/m.test(gi));
 const stageSrc = await read('scripts/stage-site.mjs');
-check('Pages staging uses an allow-list that excludes owner-only material', /const FILES = \[/.test(stageSrc) && /const DIRS = \['icons', 'releases'\]/.test(stageSrc) && !/private/.test(stageSrc));
+check('Pages staging uses an allow-list that excludes owner-only material', /const FILES = \[/.test(stageSrc) && /const DIRS = \['icons', 'releases', 'vendor'\]/.test(stageSrc) && !/private/.test(stageSrc));
 const publicDocs = await Promise.all(['README.md','NATIVE.md','CHANGELOG.md','SECURITY.md'].map(f=>read(f)));
 check('Public docs contain no owner-specific repo or machine paths', !publicDocs.some(t=>/Agent-s-Calendar|myusername|calendar-backup/.test(t)));
 
