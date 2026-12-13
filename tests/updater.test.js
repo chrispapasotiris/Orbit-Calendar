@@ -137,7 +137,7 @@ test('installers are hash-verified before the system installer sees them', async
   assert.match(app, /async function fetchAssetHash/);
   // Η επαλήθευση γίνεται από το GitHub API digest, όχι από redirect-ευπαθές checksum txt.
   assert.match(app, /api\.github\.com\/repos\/\$\{repo\}\/releases\/tags\/\$\{tag\}/);
-  assert.match(app, /releaseAssetDigest\(release, tag, asset\)/);
+  assert.match(app, /fetchVerifiedSums\(repo, tag, httpText\)/);
   assert.match(await read(dir + 'release-assets.js'), /δεν γίνεται bypass/);
   assert.match(app, /fetchDevAssetHash\(/);
   const plugin = await read('native/android/plugin/OrbitUpdaterPlugin.java');

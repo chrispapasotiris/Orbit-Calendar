@@ -19,7 +19,7 @@ const files = await readdir(join(root,dir));
 const jsFiles = files.filter(f=>f.endsWith('.js'));
 const code = (await Promise.all(jsFiles.map(f=>read(join(dir,f))))).join('\n');
 
-check('Strict CSP in bootstrap', /Content-Security-Policy/.test(index) && /default-src 'self'/.test(index) && !/unsafe-eval/.test(index));
+check('Strict CSP in bootstrap', /Content-Security-Policy/.test(index) && /default-src 'self'/.test(index) && !/'unsafe-eval'/.test(index));
 check('No inline bootstrap script', !/<script>[\s\S]*?<\/script>/.test(index.replace(/<script src=[^>]+><\/script>/g,'')));
 check('Solid mobile viewport', /user-scalable=no/.test(index) && /maximum-scale=1/.test(index));
 check('No eval / new Function', !/\beval\s*\(|new\s+Function\s*\(/.test(code + boot + sw));
@@ -262,7 +262,7 @@ check('Native text fetch pins hosts, re-checks redirects and caps the response',
 check('Update metadata survives a blocked github.io DNS (raw + API mirrors)', /function mirrorUrls\(/.test(await read(join(dir, 'app.js'))) && /raw\.githubusercontent\.com/.test(await read(join(dir, 'app.js'))) && /unwrapApiContents/.test(await read(join(dir, 'app.js'))) && /raw\.githubusercontent\.com/.test(await read('native/android/plugin/OrbitUpdaterPlugin.java')));
 
 const joinApp = await read(join(dir, 'app.js'));
-check('Two-way live sync: one QR, one code, both devices updated, LAN-only + TTL', /async function syncHostFlow/.test(joinApp) && /syncReply\(\{ id, payload: mine\.payload \}\)/.test(joinApp) && /async function syncJoinFlow/.test(joinApp) && /isLanSyncUrl/.test(await read('native/android/plugin/OrbitUpdaterPlugin.java')) && /10 \* 60 \* 1000/.test(await read('native/desktop/main.cjs')));
+check('Two-way live sync: one QR, one code, both devices updated, LAN-only + TTL', /async function syncHostFlow/.test(joinApp) && /syncReply\(\{ id, payload: replyPayload \}\)/.test(joinApp) && /async function syncJoinFlow/.test(joinApp) && /isLanSyncUrl/.test(await read('native/android/plugin/OrbitUpdaterPlugin.java')) && /10 \* 60 \* 1000/.test(await read('native/desktop/main.cjs')));
 
 // 1.5.0 — custom επανάληψη, πίνακας σημειώσεων, opt-in ιστορικό τίτλων.
 const v15app = await read(join(dir, 'app.js'));

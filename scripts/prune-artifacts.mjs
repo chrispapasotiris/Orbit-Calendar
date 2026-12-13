@@ -16,7 +16,7 @@ import { readdir, rm, rmdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 const dir = process.argv[2] || 'artifacts';
-const ALLOWED = /(\.(apk|deb|exe|AppImage)|^SHA256SUMS\.txt|^versions-dev\.json)$/i;
+const ALLOWED = /(\.(apk|deb|exe|AppImage)|^SHA256SUMS\.txt|^SHA256SUMS\.mldsa|^versions-dev\.json)$/i;
 // Μόνο το merged SBOM ανά release· όχι τα partial SBOMs των build jobs.
 const FINAL_SBOM = /^Orbit-(Calendar|Dev)-\d+\.\d+\.\d+-sbom\.cdx\.json$/i;
 // Αρχεία που δεν πρέπει ΠΟΤΕ να δημοσιευτούν, ακόμα κι αν κάποιος τα επιτρέψει.

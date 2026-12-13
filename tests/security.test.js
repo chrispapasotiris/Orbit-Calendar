@@ -13,7 +13,7 @@ test('bootstrap has strict CSP and solid viewport', async () => {
   const html = await readFile(join(root,'index.html'),'utf8');
   assert.match(html, /Content-Security-Policy/);
   assert.match(html, /default-src 'self'/);
-  assert.doesNotMatch(html, /unsafe-eval/);
+  assert.doesNotMatch(html, /'unsafe-eval'/); // plain eval banned; wasm-unsafe-eval allowed for the PQ wasm
   assert.match(html, /user-scalable=no/);
   assert.match(html, /maximum-scale=1/);
 });

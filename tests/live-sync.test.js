@@ -35,7 +35,7 @@ test('ο αμφίδρομος συγχρονισμός ενημερώνει κα
   const host = app.slice(app.indexOf('async function syncHostFlow'), app.indexOf('async function syncJoinFlow'));
   assert.match(host, /applyIncoming\(data\.events/);
   assert.match(host, /createSyncPackage\(state\.store\.events, \{ code/);
-  assert.match(host, /syncReply\(\{ id, payload: mine\.payload \}\)/);
+  assert.match(host, /syncReply\(\{ id, payload: replyPayload \}\)/);
   // ο client εφαρμόζει την απάντηση → ενημερώνεται και αυτός
   const join = app.slice(app.indexOf('async function syncJoinFlow'), app.indexOf('async function openSyncSend'));
   assert.match(join, /openSyncPackage\(reply, code\)/);

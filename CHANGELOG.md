@@ -5,7 +5,25 @@ rollback να έχει πάντα κάτι έγκυρο να γυρίσει.
 
 ---
 
-### 1.5.7 — Durability & ανάκτηση (χωρίς αλλαγή συμπεριφοράς UI)
+### 1.6.0 — Post-quantum & ανάκτηση
+
+- **ML-DSA-65 (FIPS 204) root of trust ενημερώσεων:** το CI υπογράφει τα `SHA256SUMS.txt`
+  (`SHA256SUMS.mldsa`)· η συσκευή επαληθεύει με το committed δημόσιο κλειδί (`release-vk.json`)
+  ΠΡΙΝ εμπιστευτεί οποιοδήποτε hash. Fail-closed αν λείπει/δεν επαληθεύει η υπογραφή.
+  Το GitHub digest δεν είναι πλέον η ρίζα εμπιστοσύνης.
+- **Argon2id envelope v2** (AES-256-GCM) για backup· τα v1 (PBKDF2) και τα ακρυπτογράφητα ανοίγουν ακόμα.
+- **ML-KEM-768 (FIPS 203) + X25519 hybrid** για LAN-sync: handshake + key-sealed ανταλλαγή
+  και προς τις δύο κατευθύνσεις· το v1 (code/PBKDF2) παραμένει ως fallback.
+- **Restore drill:** `docs/RESTORE-DRILL.md` + αυτόματο gate (export→wipe→import, λάθος κωδικός δεν αγγίζει τίποτα).
+- **Auto-cut:** μετά από update/sync κλείνει αυτόματα η προσωρινή πρόσβαση δικτύου (sync host stop + updater session clear).
+- Vendored `intranet-core` wasm (PolyForm Noncommercial) — μία υλοποίηση κρυπτογραφίας για συσκευή/CI/desktop.
+- **Local-only keygen:** `scripts/gen-update-key.mjs` δημιουργεί το ζεύγος ΜΟΝΟ στον υπολογιστή του χρήστη·
+  το ιδιωτικό κλειδί δεν γνωρίζεται ποτέ από agent/vendor. Το αποστελλόμενο `release-vk.json` είναι placeholder
+  μέχρι να τρέξει ο χρήστης το keygen (fail-closed).
+
+---
+
+## 1.5.7 — Durability & ανάκτηση (χωρίς αλλαγή συμπεριφοράς UI)
 
 - **Durability tombstones:** η `deleteEvent` γράφει event-delete + tombstone σε ΕΝΑ transaction
   και ΑΡΝΕΙΤΑΙ (throw) αν αποτύχει· η διαγραφή δεν ζει πλέον μόνο στη μνήμη (δεν αναβιώνει από sync μετά από restart).

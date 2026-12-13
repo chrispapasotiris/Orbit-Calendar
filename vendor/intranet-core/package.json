@@ -1,0 +1,15 @@
+{
+  "name": "intranet-core",
+  "type": "module",
+  "version": "0.1.0",
+  "files": [
+    "intranet_core_bg.wasm",
+    "intranet_core.js",
+    "intranet_core.d.ts"
+  ],
+  "main": "intranet_core.js",
+  "types": "intranet_core.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

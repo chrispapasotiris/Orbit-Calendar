@@ -259,6 +259,10 @@ jobs:
         run: node scripts/prune-artifacts.mjs artifacts
       - name: Hash installers and SBOM
         run: node scripts/make-checksums.mjs artifacts
+      - name: Sign SHA256SUMS with CI ML-DSA-65 key (post-quantum root of trust)
+        env:
+          ORBIT_MLDSA_SK: ${{ secrets.ORBIT_MLDSA_SK }}
+        run: node scripts/sign-sums.mjs artifacts
       - name: Build the rolling dev manifest
         run: node scripts/make-dev-manifest.mjs "${GITHUB_REF_NAME#dev-}"
       # Τα αρχεία ΔΕΝ ανεβαίνουν σε αυτό το δημόσιο repo. Πηγαίνουν μόνο στο
