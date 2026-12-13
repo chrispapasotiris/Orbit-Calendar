@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const https = require('node:https');
 const http = require('node:http');
 const os = require('node:os');
+const { spawn } = require('node:child_process');
 
 let win;
 let activeDownload = null;
@@ -179,6 +180,29 @@ function installIpcHandlers() {
     if (!expected) throw new Error('Το αρχείο δεν προήλθε από επαληθευμένη λήψη.');
     const actual = await streamHash(p);
     if (actual !== expected) throw new Error('Το αρχείο άλλαξε μετά την επαλήθευση. Η εγκατάσταση ακυρώθηκε.');
+    // 1.6.2: Linux has no "system installer" for AppImage/deb — shell.openPath silently
+    // does nothing there, so the update never completed. Perform the install ourselves.
+    if (process.platform === 'linux' && p.endsWith('.AppImage')) {
+      fs.chmodSync(p, 0o755);
+      const running = process.env.APPIMAGE;
+      if (running) {
+        // Self-replace the running AppImage (rename-over is safe on Linux) and relaunch.
+        const tmp = running + '.new';
+        fs.copyFileSync(p, tmp); fs.chmodSync(tmp, 0o755); fs.renameSync(tmp, running);
+        app.relaunch({ execPath: running }); app.exit(0); return true;
+      }
+      const child = spawn(p, [], { detached: true, stdio: 'ignore' }); child.unref();
+      app.exit(0); return true;
+    }
+    if (process.platform === 'linux' && p.endsWith('.deb')) {
+      // Privileged install via policykit; argv array, no shell interpolation.
+      await new Promise((resolve, reject) => {
+        const child = spawn('pkexec', ['apt-get', 'install', '-y', p], { stdio: 'ignore' });
+        child.on('error', reject);
+        child.on('exit', code => code === 0 ? resolve() : reject(new Error('Η εγκατάσταση του .deb ακυρώθηκε ή απέτυχε (κωδικός ' + code + ').')));
+      });
+      app.relaunch(); app.exit(0); return true;
+    }
     const err = await shell.openPath(p);
     if (err) throw new Error(err);
     return true;

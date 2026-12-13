@@ -5,7 +5,18 @@ rollback να έχει πάντα κάτι έγκυρο να γυρίσει.
 
 ---
 
-### 1.6.1 — Ενημερώσεις χωρίς το rate-limited GitHub API + Pages PQ
+### 1.6.2 — Η εγκατάσταση στο Linux ολοκληρώνεται πραγματικά
+
+- **Linux AppImage:** το «Εγκατάσταση τώρα» κάνει self-replace του τρέχοντος AppImage
+  (rename-over + chmod) και **επανεκκίνηση** — πριν απλώς άνοιγε το αρχείο και δεν γινόταν τίποτα.
+- **Linux deb:** εγκατάσταση μέσω `pkexec apt-get install -y <file>` (argv array, χωρίς shell),
+  αναμονή ολοκλήρωσης και επανεκκίνηση.
+- Διατηρείται το re-hash αμέσως πριν την εκτέλεση (TOCTOU κλειστό).
+- Σωστή ορολογία ανά πλατφόρμα («έγκυρο APK» μόνο σε Android, «έγκυο installer» αλλού).
+
+---
+
+## 1.6.1 — Ενημερώσεις χωρίς το rate-limited GitHub API + Pages PQ
 
 - **Το hash path των ενημερώσεων δεν καλεί πλέον το `api.github.com`** (rate-limit ~60/h ανά IP·
   VPN/datacenter IPs → 403 που μπλόκαρε την in-app ενημέρωση). Τα hashes έρχονται μόνο από τα

@@ -210,6 +210,7 @@ test('the app surfaces install success and failure from the plugin', async () =>
 
 test('the ready panel reports that the APK was verified', async () => {
   const app = await readFile(join(rel, 'app.js'), 'utf8');
-  assert.match(app, /επαληθεύτηκε ότι είναι έγκυρο APK/);
+  assert.match(app, /επαληθεύτηκε ότι είναι/);
+  assert.match(app, /έγκυο installer/); // 1.6.2: platform-correct wording
   assert.match(app, /updater\.apkVersion = result\.apkVersion/);
 });
