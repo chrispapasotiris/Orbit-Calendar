@@ -8,7 +8,7 @@
  * quota is never exhausted by an ever-growing rollback net.
  */
 const SHELL_CACHE = 'orbit-shell-v1';
-const INITIAL_RELEASE = '1.5.6';
+const INITIAL_RELEASE = '1.5.7';
 const RELEASE_CACHE = v => `orbit-release-${v}`;
 const MAX_RELEASE_CACHES = 9;
 let keepVersions = null;

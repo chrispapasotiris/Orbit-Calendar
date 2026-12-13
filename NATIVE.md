@@ -4,7 +4,7 @@
 
 - **Windows 10/11:** `.exe` installer (NSIS)
 - **Linux / Mint Cinnamon:** `.AppImage` και `.deb`
-- **Android:** `.apk` (debug/sideload προς το παρόν)
+- **Android:** `.apk` (release-signed για sideload· στην πρώτη μετάβαση από παλιά debug έκδοση απαιτείται μία απεγκατάσταση, με backup πρώτα)
 
 Δεν χρησιμοποιείται server για τα δεδομένα και δεν υπάρχει διανομή μέσω Google/Microsoft/app stores. Τα native builds μπορούν να τρέχουν fully bundled/offline και διατίθενται μόνο από GitHub Releases/Artifacts ή απευθείας.
 
@@ -72,7 +72,7 @@ sudo apt install ./Orbit-Calendar-1.2.4-linux-amd64.deb
 
 ## Σημαντικές σημειώσεις
 
-- Τα Android APK προς το παρόν είναι **debug** για sideload. Το Gradle παράγει `app-debug.apk`, το οποίο το workflow μετονομάζει σε `Orbit-Calendar-<έκδοση>-android.apk` πριν το ανεβάσει. Δεν υπάρχει διανομή μέσω Google Play ή άλλου store.
+- Τα Android APK είναι **release-signed** με σταθερό κλειδί (βλ. «Σταθερή υπογραφή Android») ώστε οι in-app ενημερώσεις να εγκαθίστανται από πάνω. Το workflow παράγει το signed APK και το μετονομάζει σε `Orbit-Calendar-<έκδοση>-android.apk`. Δεν υπάρχει διανομή μέσω Google Play ή άλλου store. Η παλιά **debug** έκδοση (πριν το σταθερό κλειδί) απαιτεί μία απεγκατάσταση πριν την πρώτη release-signed εγκατάσταση.
 - Windows/Linux installers είναι **unsigned** εκτός αν προσθέσεις code-signing certificates.
 - Για διανομή σε φίλους, προτίμησε GitHub Releases. Αν χρειαστεί μελλοντικά signed Android release, θα είναι πάλι για απευθείας διάθεση, όχι για store.
 - Το `native/desktop/config.json` μπορεί προαιρετικά να δείχνει στο GitHub Pages URL. Αν είναι κενό, χρησιμοποιεί μόνο τα bundled αρχεία.
