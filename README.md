@@ -62,11 +62,11 @@
 cd "$(xdg-user-dir DOWNLOAD)"
 
 # .deb (Ubuntu / Debian / Mint) — πρόσεξε: το όνομα λέει amd64, όχι x86_64
-sudo apt install ./Orbit-Calendar-1.2.4-linux-amd64.deb
+sudo apt install ./Orbit-Calendar-1.5.5-linux-amd64.deb
 
 # ή AppImage — αυτό λέει x86_64
-chmod +x Orbit-Calendar-1.2.4-linux-x86_64.AppImage
-./Orbit-Calendar-1.2.4-linux-x86_64.AppImage
+chmod +x Orbit-Calendar-1.5.5-linux-x86_64.AppImage
+./Orbit-Calendar-1.5.5-linux-x86_64.AppImage
 ```
 
 > **Αν το `apt` πει «Unsupported file»**, σχεδόν πάντα σημαίνει ότι το αρχείο δεν υπάρχει
