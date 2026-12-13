@@ -122,3 +122,25 @@ test('ticket13: CSP connect-src no longer trusts every GitHub Pages site', async
     assert.doesNotMatch(html, /connect-src[^"]*\*\.github\.io/, 'CSP must pin our own Pages origin, not *.github.io');
   }
 });
+
+test('Android plugin is structurally balanced (no duplicated/truncated tail)', async () => {
+  const src = await read('native/android/plugin/OrbitUpdaterPlugin.java');
+  let depth = 0, mode = null, closes = [];
+  let line = 1;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i], nx = src[i + 1] || '';
+    if (c === '\n') line++;
+    if (mode === 'line') { if (c === '\n') mode = null; continue; }
+    if (mode === 'block') { if (c === '*' && nx === '/') { mode = null; i++; } continue; }
+    if (mode === 'str') { if (c === '\\') { i++; continue; } if (c === '"') mode = null; continue; }
+    if (mode === 'char') { if (c === '\\') { i++; continue; } if (c === "'") mode = null; continue; }
+    if (c === '/' && nx === '/') { mode = 'line'; i++; continue; }
+    if (c === '/' && nx === '*') { mode = 'block'; i++; continue; }
+    if (c === '"') { mode = 'str'; continue; }
+    if (c === "'") { mode = 'char'; continue; }
+    if (c === '{') depth++;
+    if (c === '}') { depth--; if (depth === 0) closes.push(line); }
+  }
+  assert.equal(depth, 0, 'braces must balance');
+  assert.equal(closes.length, 1, 'exactly one top-level class close (no duplicated tail)');
+});
