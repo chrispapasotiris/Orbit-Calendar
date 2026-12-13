@@ -3,7 +3,7 @@
      Active version + last-known-good history are stored locally, so a broken
      future release can never strand the user: this shell offers cached rollback. */
   (function () {
-    var DEFAULT_VERSION = '1.5.5';
+    var DEFAULT_VERSION = '1.5.6';
     var KEY = 'orbit.release.v1';
     function valid(v){ return /^\d+\.\d+\.\d+$/.test(v || ''); }
     function readState(){ try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch(e){ return {}; } }
@@ -31,9 +31,11 @@
       version: version, previous: previous, history: history, defaultVersion: DEFAULT_VERSION,
       getState: readState,
       markGood: function(){ var s=readState(); s.bootedAt=new Date().toISOString(); s.lastGood=version; writeState(s); },
-      activate: function(next){ var s=readState(); var h=(s.history||[]).filter(function(v){return v!==next && v!==s.active;}); if(s.active) h.unshift(s.active); writeState({active:next,previous:s.active||null,history:h.slice(0,8),lastGood:s.lastGood||null,bootedAt:null,bundledDefault:DEFAULT_VERSION}); location.reload(); },
+      activate: function(next){ if(!valid(next)) return; var s=readState(); var h=(s.history||[]).filter(function(v){return v!==next && v!==s.active;}); if(s.active) h.unshift(s.active); var ns={active:next,previous:s.active||null,history:h.slice(0,8),lastGood:s.lastGood||null,bootedAt:null,bundledDefault:DEFAULT_VERSION}; writeState(ns); postKeep(ns); location.reload(); },
       rollback: function(){ var s=readState(); var target=s.previous || (s.history||[])[0] || DEFAULT_VERSION; this.activate(target); }
     };
+    function postKeep(s){ try { if(!('serviceWorker' in navigator)) return; var versions=[s.active, s.previous].concat(s.history||[]).concat([DEFAULT_VERSION]).filter(function(v){return valid(v);}); navigator.serviceWorker.ready.then(function(reg){ var w=reg.active||navigator.serviceWorker.controller; if(w) w.postMessage({type:'orbit-keep-versions', versions:versions}); }).catch(function(){}); } catch(e){} }
+    postKeep(readState());
     function showRecovery(message){
       var boot=document.getElementById('boot');
       boot.innerHTML='<div><div class="orb">◎</div><strong>Το Orbit χρειάζεται ανάκτηση</strong><p class="muted">'+message+'</p><button class="btn" id="recover">Επιστροφή στην προηγούμενη έκδοση</button><button class="btn" id="retry">Δοκίμασε ξανά</button><p class="muted">Τα γεγονότά σου μένουν αποθηκευμένα στη συσκευή.</p></div>';

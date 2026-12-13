@@ -108,6 +108,8 @@ test('existing releases can be cleaned of partial SBOMs without downloading inst
   const s = await read('scripts/clean-release-assets.mjs');
   assert.match(s, /repos\/\$\{repo\}\/releases\/assets\/\$\{a\.id\}/);
   assert.match(s, /a\.digest\.slice\(7\)/);
-  assert.match(s, /--clobber/);
+  assert.match(s, /uploads\.github\.com/);
+  assert.match(s, /git', \['credential', 'fill'\]/);
+  assert.doesNotMatch(s, /execFileSync\('gh'/);
   assert.doesNotMatch(s, /console\.log\([^)]*token/i);
 });

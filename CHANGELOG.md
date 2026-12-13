@@ -5,6 +5,22 @@ rollback να έχει πάντα κάτι έγκυρο να γυρίσει.
 
 ---
 
+### 1.5.6 — 2026-11-28
+- **Ακεραιότητα δεδομένων (soft-delete):** οι διαγραφές γίνονται tombstones (`deleted:true` + `updatedAt`) και μεταφέρονται στο sync, ώστε ένα γεγονός που σβήστηκε στη συσκευή Α να μην «ανασταίνεται» από τη Β. Τα υπάρχοντα timestamps διατηρούνται· όσα λείπουν συγκρίνονται ως epoch (όχι ως «τώρα»), άρα μια εισαγωγή χωρίς χρονοσφραγίδες δεν υπερκερνά νεότερες τοπικές αλλαγές. GC tombstones μετά από 90 ημέρες.
+- **Ατομικό `replaceAll`:** clear + puts + settings σε ΕΝΑ transaction· αποτυχία safety-snapshot ΑΡΝΕΙΤΑΙ την καταστροφική εγγραφή (δεν καταπίνεται σιωπηλά)· ένα μόνο change-emit ανά batch (όχι render-storm).
+- **Quarantine αντί σιωπηλής απώλειας:** όποια εγγραφή αποτύχει στο normalize κατά την εκκίνηση κρατιέται ωμή σε store καραντίνας και ο χρήστης βλέπει προειδοποίηση με το πλήθος.
+- **LAN sync hardening:** cap εκκρεμών peers (4 → 429), δέσιμο συνεδρίας στην IP του πρώτου έγκυρου peer, RFC1918-only, και guard σε νεκρά sockets (`destroyed/writable` + error handler) ώστε ένα abort να μη ρίχνει τη main process.
+- **Android installer hardening:** το confirm-intent από status broadcast εκτελείται ΜΟΝΟ αν αναλύεται στον system package installer· αφαιρέθηκε το `USER_ACTION_NOT_REQUIRED`· το `validateApk` καρφώνει τη δική μας υπογραφή (σύγκριση με το εγκατεστημένο πακέτο) και απορρίπτει versionName ≤ τρέχουσας (anti-downgrade).
+- **Desktop updater hardening:** stream SHA-256 (όχι readFileSync ολόκληρου installer), size cap + socket timeout, και re-hash αμέσως πριν την εκτέλεση (κλείνει το TOCTOU verify→run).
+- **Fail-open κλειδώματα:** `boot.activate` επαληθεύει την έκδοση-στόχο· `isTrustedOrigin('')` → false· `will-navigate` επιτρέπει μόνο το δικό μας app path, όχι κάθε `file://`.
+- **Service worker:** bounded rollback caches (keep-set + το πολύ 9 νεότερες) αντί για απεριόριστη συσσώρευση· το boot στέλνει το keep-set (active/previous/history/default).
+- **Επαναλήψεις:** ο ορίζοντας του `nextOccurrence` κλιμακώνεται με το interval, ώστε «κάθε 13 μήνες / κάθε 2 χρόνια» να βρίσκει την επόμενη εμφάνιση.
+- **ICS:** το TRIGGER καταλαβαίνει εβδομάδες (`P1W`) και τα EXDATE με TZID / πολλαπλές τιμές· η υπενθύμιση αντιστοιχίζεται στο κοντινότερο υποστηριζόμενο preset.
+- **CSP / storage:** το `connect-src` καρφώνει το δικό μας Pages origin αντί για `*.github.io`· ζητείται `navigator.storage.persist()`· το localStorage mirror ενημερώνεται σε κάθε mode (όχι stale fallback).
+- Διορθώσεις επαληθευμένες με regression tests (`tests/integrity-1.5.6.test.js`)· τα εισιτήρια «regex χωρίς backslashes» (#8) και «παλιά zip στη ρίζα του repo» δεν ίσχυαν και δεν άλλαξαν κώδικα. Η εκκαθάριση git-history για παλιό keystore (#9) αναβάλλεται ρητά.
+
+---
+
 ### 1.5.5 — 2026-11-28
 - **Mobile topbar όπως ζητήθηκε:** ο φακός/αναζήτηση μένει αριστερά όπως πριν,
   το μολύβι σημειώσεων μπαίνει αντιδιαμετρικά δεξιά στην ίδια σειρά. Το «Σήμερα»

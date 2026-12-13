@@ -1,0 +1,5 @@
+7302187ec01eab9fc93f738a5a595eb8b73ac801813f94b7718db48b026f2684  Orbit-Calendar-1.5.4-sbom.cdx.json
+abcf1095d5f84bf6c21f0559ceb815df2269a6c06c779c630ed0dfccada98931  Orbit-Calendar-1.5.4-linux-x86_64.AppImage
+cc1021ea3e41b954e6ba29f47883b1e353a9ea3cce9362d1c6cdf60e85e9be3f  Orbit-Calendar-1.5.4-linux-amd64.deb
+e24f354bb0d49707859ccf5db1f3cf1af7719560b5e169e1eb57fc9276d284d2  Orbit-Calendar-1.5.4-android.apk
+f93aab09bb2993fdba4f9d23e1929398d1373f78c270af8b1f11a339d933739b  Orbit-Calendar-1.5.4-win-x64.exe

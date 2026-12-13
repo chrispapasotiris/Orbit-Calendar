@@ -205,12 +205,55 @@ public class OrbitUpdaterPlugin extends Plugin {
             throw new Exception("Η ενημέρωση απαιτεί Android " + minSdk + " αλλά η συσκευή έχει " + Build.VERSION.SDK_INT + ".");
         }
         // An unsigned APK also fails to parse on modern Android.
-        android.content.pm.PackageInfo signed = pm.getPackageArchiveInfo(
-            file.getAbsolutePath(), android.content.pm.PackageManager.GET_SIGNATURES);
-        if (signed == null || signed.signatures == null || signed.signatures.length == 0) {
+        int sigFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            ? android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+            : android.content.pm.PackageManager.GET_SIGNATURES;
+        android.content.pm.PackageInfo signed = pm.getPackageArchiveInfo(file.getAbsolutePath(), sigFlags);
+        android.content.pm.Signature[] apkSigs = signaturesOf(signed);
+        if (apkSigs.length == 0) {
             throw new Exception("Το APK δεν έχει έγκυρη υπογραφή. Το Android δεν το εγκαθιστά.");
         }
-        return info.versionName == null ? "" : info.versionName;
+        // Pin the signing certificate to THIS installed app: a foreign-signed
+        // APK must never reach the system installer.
+        android.content.pm.Signature[] ownSigs = signaturesOf(pm.getPackageInfo(own, sigFlags));
+        boolean sameSig = false;
+        for (android.content.pm.Signature s : apkSigs) for (android.content.pm.Signature o : ownSigs) if (s.equals(o)) sameSig = true;
+        if (!sameSig) throw new Exception("Το APK είναι υπογεγραμμένο με άλλο κλειδί από το εγκατεστημένο Orbit. Η ενημέρωση απορρίφθηκε.");
+        // Anti-downgrade: refuse a versionName that is not newer than installed.
+        String cur = pm.getPackageInfo(own, 0).versionName;
+        String next = info.versionName == null ? "" : info.versionName;
+        if (cur != null && !next.isEmpty() && compareVersionNames(next, cur) <= 0) {
+            throw new Exception("Η έκδοση " + next + " δεν είναι νεότερη από την εγκατεστημένη " + cur + ".");
+        }
+        return next;
+    }
+
+    private android.content.pm.Signature[] signaturesOf(android.content.pm.PackageInfo pi) {
+        if (pi == null) return new android.content.pm.Signature[0];
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && pi.signingInfo != null) {
+            android.content.pm.Signature[] s = pi.signingInfo.getApkContentsSigners();
+            return s == null ? new android.content.pm.Signature[0] : s;
+        }
+        return pi.signatures == null ? new android.content.pm.Signature[0] : pi.signatures;
+    }
+
+    private int compareVersionNames(String a, String b) {
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int xi = i < x.length ? parseIntSafe(x[i]) : 0;
+            int yi = i < y.length ? parseIntSafe(y[i]) : 0;
+            if (xi != yi) return Integer.compare(xi, yi);
+        }
+        return 0;
+    }
+    private int parseIntSafe(String s) { try { return Integer.parseInt(s.replaceAll("[^0-9].*$", "")); } catch (Exception e) { return 0; } }
+
+    /** Only the OS package installer may be launched from a status broadcast. */
+    private boolean isSystemInstaller(Intent intent) {
+        android.content.pm.ResolveInfo ri = getContext().getPackageManager().resolveActivity(intent, 0);
+        if (ri == null || ri.activityInfo == null) return false;
+        String pkg = ri.activityInfo.packageName;
+        return "com.android.packageinstaller".equals(pkg) || "com.google.android.packageinstaller".equals(pkg);
     }
 
     /** Streaming SHA-256 of a downloaded file. */
@@ -586,9 +629,8 @@ public class OrbitUpdaterPlugin extends Plugin {
             PackageInstaller.SessionParams params =
                 new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             params.setSize(lastApk.length());
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-            }
+            // Sideload must always show the system user-confirmation prompt;
+            // never bypass the system user-action prompt for a sideloaded app.
             final int sessionId = installer.createSession(params);
             PackageInstaller.Session session = installer.openSession(sessionId);
             try {
@@ -621,7 +663,7 @@ public class OrbitUpdaterPlugin extends Plugin {
                             // The system needs the user to confirm. This is the
                             // normal, expected path for a sideloaded update.
                             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-                            if (confirm != null) {
+                            if (confirm != null && isSystemInstaller(confirm)) {
                                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                                 try { getContext().startActivity(confirm); } catch (Exception ignored) { }
                             }
@@ -685,6 +727,66 @@ public class OrbitUpdaterPlugin extends Plugin {
             case PackageInstaller.STATUS_FAILURE_STORAGE:
                 return "Δεν υπάρχει αρκετός αποθηκευτικός χώρος.";
             case PackageInstaller.STATUS_FAILURE_ABORTED:
+                return "Η εγκατάσταση ακυρώθηκε.";
+            default:
+                return "Η εγκατάσταση απέτυχε" + (raw == null || raw.isEmpty() ? "." : ": " + raw);
+        }
+    }
+
+    /** Legacy path. Grants read access explicitly, which the flag alone misses. */
+    private void installViaIntent(PluginCall call) {
+        try {
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".orbitupdater", lastApk);
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, "application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            // The grant must reach the actual installer package, not just be
+            // requested on the Intent.
+            List<android.content.pm.ResolveInfo> handlers = getContext().getPackageManager()
+                .queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY);
+            for (android.content.pm.ResolveInfo ri : handlers) {
+                getContext().grantUriPermission(ri.activityInfo.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+            getContext().startActivity(intent);
+            notificationManager().cancel(NOTIFICATION_ID);
+            JSObject result = new JSObject();
+            result.put("started", true);
+            result.put("method", "intent");
+            call.resolve(result);
+        } catch (Exception ex) {
+            call.reject("Δεν ξεκίνησε η εγκατάσταση: " + ex.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void canInstall(PluginCall call) {
+        boolean allowed = true;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            allowed = getContext().getPackageManager().canRequestPackageInstalls();
+        }
+        JSObject result = new JSObject();
+        result.put("allowed", allowed);
+        call.resolve(result);
+    }
+
+    @PluginMethod
+    public void openInstallSettings(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+            intent.setData(Uri.parse("package:" + getContext().getPackageName()));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void dismissNotification(PluginCall call) {
+        notificationManager().cancel(NOTIFICATION_ID);
+        call.resolve();
+    }
+}
+nstaller.STATUS_FAILURE_ABORTED:
                 return "Η εγκατάσταση ακυρώθηκε.";
             default:
                 return "Η εγκατάσταση απέτυχε" + (raw == null || raw.isEmpty() ? "." : ": " + raw);

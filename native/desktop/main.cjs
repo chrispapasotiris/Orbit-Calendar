@@ -67,6 +67,18 @@ function safeExportName(name) {
   const base = path.basename(String(name || ''));
   return /^[A-Za-z0-9._-]{1,120}\.(json|ics|orbitsync|txt)$/.test(base) && !base.startsWith('.') ? base : null;
 }
+const MAX_INSTALLER_BYTES = 512 * 1024 * 1024;
+const downloadHashes = new Map();
+/** Incremental SHA-256: never load a whole installer into RAM. */
+function streamHash(p) {
+  return new Promise((resolve, reject) => {
+    const h = crypto.createHash('sha256');
+    const s = fs.createReadStream(p);
+    s.on('data', c => h.update(c));
+    s.on('end', () => resolve(h.digest('hex')));
+    s.on('error', reject);
+  });
+}
 function downloadToFile(url, dest, onProgress, redirects = 0, token = '') {
   return new Promise((resolve, reject) => {
     if (redirects > 5) return reject(new Error('Too many redirects'));
@@ -77,7 +89,8 @@ function downloadToFile(url, dest, onProgress, redirects = 0, token = '') {
       headers.Authorization = `Bearer ${token}`;
       headers.Accept = 'application/octet-stream';
     }
-    https.get(url, { headers }, res => {
+    const hash = crypto.createHash('sha256');
+    const req = https.get(url, { headers }, res => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
         const next = new URL(res.headers.location, url).href;
@@ -90,12 +103,15 @@ function downloadToFile(url, dest, onProgress, redirects = 0, token = '') {
       }
       if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode)); }
       const total = Number(res.headers['content-length']) || 0;
+      if (total > MAX_INSTALLER_BYTES) { res.resume(); return reject(new Error('Το αρχείο ενημέρωσης είναι υπερβολικά μεγάλο.')); }
       let received = 0;
       const tmp = dest + '.part';
       const out = fs.createWriteStream(tmp);
-      activeDownload = { req: null, res, out, tmp, dest, cancelled: false };
+      activeDownload = { req, res, out, tmp, dest, cancelled: false };
       res.on('data', chunk => {
         received += chunk.length;
+        if (received > MAX_INSTALLER_BYTES) { try { fs.unlinkSync(tmp); } catch {} req.destroy(new Error('Το αρχείο ενημέρωσης είναι υπερβολικά μεγάλο.')); return; }
+        hash.update(chunk);
         onProgress?.(received / total, received, total);
       });
       res.pipe(out);
@@ -106,13 +122,16 @@ function downloadToFile(url, dest, onProgress, redirects = 0, token = '') {
           fs.rename(tmp, dest, err => {
             if (err) return reject(err);
             if (dest.endsWith('.AppImage')) { try { fs.chmodSync(dest, 0o755); } catch {} }
+            downloadHashes.set(dest, hash.digest('hex'));
             activeDownload = null;
             onProgress?.(1, total, total);
             resolve(dest);
           });
         });
       });
-    }).on('error', reject);
+    });
+    req.setTimeout(60000, () => req.destroy(new Error('Η σύνδεση ενημέρωσης έληξε (timeout).')));
+    req.on('error', reject);
   });
 }
 function installIpcHandlers() {
@@ -155,6 +174,11 @@ function installIpcHandlers() {
     const p = String(filePath || '');
     if (!p.startsWith(app.getPath('downloads') + path.sep)) throw new Error('Μη επιτρεπτή διαδρομή.');
     if (!/\.(exe|AppImage|deb)$/.test(p)) throw new Error('Μη επιτρεπτός τύπος αρχείου.');
+    // Re-hash immediately before executing: closes the verify->run TOCTOU window.
+    const expected = downloadHashes.get(p);
+    if (!expected) throw new Error('Το αρχείο δεν προήλθε από επαληθευμένη λήψη.');
+    const actual = await streamHash(p);
+    if (actual !== expected) throw new Error('Το αρχείο άλλαξε μετά την επαλήθευση. Η εγκατάσταση ακυρώθηκε.');
     const err = await shell.openPath(p);
     if (err) throw new Error(err);
     return true;
@@ -209,16 +233,19 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    const allowed = url.startsWith('file://') || (remoteUrl && url.startsWith(remoteUrl));
+    const allowed = url.startsWith(appFileBase()) || (remoteUrl && url.startsWith(remoteUrl));
     if (!allowed) { e.preventDefault(); if (/^https?:\/\//i.test(url)) shell.openExternal(url); }
   });
   // Offline-first: the bundled release is the app. GitHub Pages is only an
   // update source the user explicitly consents to in the UI, never an auto-load.
   win.loadFile(localIndex);
 }
+function appFileBase() {
+  try { return require('url').pathToFileURL(app.getAppPath() + path.sep).href; } catch { return 'file:///'; }
+}
 function isTrustedOrigin(url) {
-  if (!url) return true;
-  if (url.startsWith('file://')) return true;
+  if (!url) return false; // fail-closed: an unknown origin gets no permissions
+  if (url.startsWith('file://')) return url.startsWith(appFileBase());
   return !!remoteUrl && url.startsWith(remoteUrl);
 }
 // Electron denies camera/microphone by default, which broke QR sync on desktop.
@@ -230,6 +257,19 @@ function isTrustedOrigin(url) {
 // κωδικό, και οι δύο συσκευές ανταλλάσσουν κρυπτογραφημένα πακέτα αυτόματα.
 let syncHost = null;
 const syncPending = new Map();
+const MAX_SYNC_PENDING = 4;
+let syncPeer = null;
+function isPrivateAddr(a) {
+  const m = /^(?:::ffff:)?(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(a || ''));
+  if (!m) return a === '::1' || a === '127.0.0.1';
+  const n = [+m[1], +m[2], +m[3], +m[4]];
+  if (n.some(x => x > 255)) return false;
+  return n[0] === 10 || n[0] === 127 || (n[0] === 192 && n[1] === 168) || (n[0] === 172 && n[1] >= 16 && n[1] <= 31);
+}
+function safeEnd(res, code, text, headers) {
+  if (res.destroyed || res.writableEnded) return;
+  try { res.writeHead(code, headers || {}); res.end(text); } catch { /* socket already gone */ }
+}
 function lanAddresses() {
   const out = [];
   for (const list of Object.values(os.networkInterfaces())) {
@@ -245,6 +285,7 @@ function stopSyncHost() {
   if (syncHost) { clearTimeout(syncHost.timer); try { syncHost.server.close(); } catch {} syncHost = null; }
   for (const [, p] of syncPending) { try { p.reject(new Error('Το παράθυρο έκλεισε.')); } catch {} }
   syncPending.clear();
+  syncPeer = null;
 }
 function installSyncIpc() {
   ipcMain.handle('orbit:sync-start', async () => {
@@ -255,16 +296,23 @@ function installSyncIpc() {
     const ttl = 10 * 60 * 1000;
     const exp = Date.now() + ttl;
     const server = http.createServer((req, res) => {
+      res.on('error', () => {}); // a dead socket must never crash the main process
+      const peer = String(req.socket.remoteAddress || '');
       const url = String(req.url || '');
-      if (req.method !== 'POST' || url !== '/orbit-sync/' + token) { res.writeHead(404); res.end('no'); return; }
+      if (req.method !== 'POST' || url !== '/orbit-sync/' + token) { safeEnd(res, 404, 'no'); return; }
+      if (!isPrivateAddr(peer)) { safeEnd(res, 403, 'lan only'); return; }
+      if (syncPeer && peer !== syncPeer) { safeEnd(res, 403, 'peer mismatch'); return; }
+      if (syncPending.size >= MAX_SYNC_PENDING) { safeEnd(res, 429, 'busy'); return; }
       let body = ''; let size = 0;
-      req.on('data', c => { size += c.length; if (size > 8 * 1024 * 1024) { res.writeHead(413); res.end('too big'); req.destroy(); return; } body += c; });
+      req.on('data', c => { size += c.length; if (size > 8 * 1024 * 1024) { safeEnd(res, 413, 'too big'); req.destroy(); return; } body += c; });
       req.on('end', () => {
+        if (res.destroyed || res.writableEnded) return;
+        if (!syncPeer) syncPeer = peer; // bind the session to the first valid peer
         const id = crypto.randomUUID();
-        const timeout = setTimeout(() => { syncPending.delete(id); res.writeHead(408); res.end('timeout'); }, 120000);
+        const timeout = setTimeout(() => { syncPending.delete(id); safeEnd(res, 408, 'timeout'); }, 120000);
         syncPending.set(id, {
-          resolve: text => { clearTimeout(timeout); syncPending.delete(id); res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end(text); },
-          reject: err => { clearTimeout(timeout); syncPending.delete(id); res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(String(err.message || err)); },
+          resolve: text => { clearTimeout(timeout); syncPending.delete(id); safeEnd(res, 200, text, { 'Content-Type': 'text/plain' }); },
+          reject: err => { clearTimeout(timeout); syncPending.delete(id); safeEnd(res, 400, String(err.message || err), { 'Content-Type': 'text/plain; charset=utf-8' }); },
         });
         // Η αποκρυπτογράφηση γίνεται ΜΟΝΟ στο renderer, με τον κωδικό του χρήστη.
         win?.webContents.send('orbit:sync-incoming', { id, payload: body });

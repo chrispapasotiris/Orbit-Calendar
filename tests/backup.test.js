@@ -93,9 +93,11 @@ test('snapshots are capped so storage cannot grow without bound', async () => {
   assert.equal((await store.listSnapshots()).length, MAX_SNAPSHOTS);
 });
 
-test('IndexedDB schema v2 adds the snapshots store without dropping data', async () => {
+test('IndexedDB schema v3 adds snapshots + tombstones + quarantine without dropping data', async () => {
   const src = await readFile(join(rel, 'storage.js'), 'utf8');
-  assert.match(src, /const DB_VERSION = 2;/);
+  assert.match(src, /const DB_VERSION = 3;/);
+  assert.match(src, /createObjectStore\('tombstones'/);
+  assert.match(src, /createObjectStore\('quarantine'/);
   assert.match(src, /objectStoreNames\.contains\('snapshots'\)/);
   assert.match(src, /createObjectStore\('snapshots'/);
   // Existing stores must still be created for fresh installs.

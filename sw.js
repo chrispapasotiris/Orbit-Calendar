@@ -4,10 +4,14 @@
  *  - releases/*: cache-first forever (immutable versioned assets)
  *  - versions.json: network-only, and only fetched after explicit user consent
  * The app, not the service worker, decides when to check for updates.
+ * 1.5.6: release caches are bounded (keep-set + newest few) so mobile storage
+ * quota is never exhausted by an ever-growing rollback net.
  */
 const SHELL_CACHE = 'orbit-shell-v1';
-const INITIAL_RELEASE = '1.5.5';
+const INITIAL_RELEASE = '1.5.6';
 const RELEASE_CACHE = v => `orbit-release-${v}`;
+const MAX_RELEASE_CACHES = 9;
+let keepVersions = null;
 const SHELL_FILES = ['./', './index.html', './boot.js', './boot.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 const RELEASE_FILES = ["app.js","backup.js","core.js","dev-repo.js","feedback.js","files.js","history.js","i18n.js","index.html","jsQR.js","qrcode.min.js","release-assets.js","sounds.js","storage.js","styles.css","sync.js","sounds/bell.wav","sounds/chime.wav","sounds/double.wav","sounds/drop.wav","sounds/marimba.wav","sounds/ping.wav","sounds/pulse.wav","sounds/rise.wav","sounds/soft.wav","sounds/sweep.wav"];
 
@@ -20,12 +24,23 @@ self.addEventListener('install', event => {
     await self.skipWaiting();
   })());
 });
+async function pruneReleaseCaches() {
+  const keys = await caches.keys();
+  const rel = keys.filter(k => k.startsWith('orbit-release-'));
+  const keep = new Set((keepVersions || []).map(v => RELEASE_CACHE(v)));
+  keep.add(RELEASE_CACHE(INITIAL_RELEASE));
+  const ver = k => k.slice('orbit-release-'.length);
+  const extra = rel.filter(k => !keep.has(k)).sort((a, b) => ver(b).localeCompare(ver(a), undefined, { numeric: true }));
+  const allowedExtra = Math.max(0, MAX_RELEASE_CACHES - keep.size);
+  await Promise.all(extra.slice(allowedExtra).map(k => caches.delete(k)));
+}
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    // Keep all orbit-release-* caches: they are the rollback safety net.
-    // Remove only unrelated/obsolete caches from older app identities.
+    // Remove unrelated/obsolete caches from older app identities, then bound
+    // the release caches to the keep-set + newest few (rollback safety net).
     const keys = await caches.keys();
     await Promise.all(keys.filter(k => k.startsWith('orbit-') && k !== SHELL_CACHE && !k.startsWith('orbit-release-')).map(k => caches.delete(k)));
+    await pruneReleaseCaches();
     await self.clients.claim();
   })());
 });
@@ -73,4 +88,8 @@ self.addEventListener('notificationclick', event => {
 });
 self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data?.type === 'orbit-keep-versions' && Array.isArray(event.data.versions)) {
+    keepVersions = event.data.versions;
+    event.waitUntil(pruneReleaseCaches());
+  }
 });

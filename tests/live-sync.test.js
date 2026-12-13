@@ -33,13 +33,13 @@ test('ο αμφίδρομος συγχρονισμός ενημερώνει κα
   assert.match(app, /\$\('#syncScanBtn'\)\.onclick = openSyncLive/);
   // ο host στέλνει ΠΙΣΩ τα δικά του γεγονότα στο ίδιο αίτημα → αμφίδρομο
   const host = app.slice(app.indexOf('async function syncHostFlow'), app.indexOf('async function syncJoinFlow'));
-  assert.match(host, /applyIncoming\(data\.events\)/);
+  assert.match(host, /applyIncoming\(data\.events/);
   assert.match(host, /createSyncPackage\(state\.store\.events, \{ code/);
   assert.match(host, /syncReply\(\{ id, payload: mine\.payload \}\)/);
   // ο client εφαρμόζει την απάντηση → ενημερώνεται και αυτός
   const join = app.slice(app.indexOf('async function syncJoinFlow'), app.indexOf('async function openSyncSend'));
   assert.match(join, /openSyncPackage\(reply, code\)/);
-  assert.match(join, /applyIncoming\(data\.events\)/);
+  assert.match(join, /applyIncoming\(data\.events/);
   // δεν απαιτείται δεύτερο QR από το κινητό
   assert.doesNotMatch(join, /syncBack/);
   assert.match(app, /window\.orbitDesktop\.syncStop/);
